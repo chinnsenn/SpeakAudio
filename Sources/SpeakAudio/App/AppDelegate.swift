@@ -1,0 +1,60 @@
+/**
+ * [INPUT]: 依赖 AppKit 生命周期，依赖 AppModel/StatusBar/Settings 进行装配
+ * [OUTPUT]: 对外提供 AppDelegate，完成应用启动、权限预热与菜单栏初始化
+ * [POS]: App 模块的组装根节点，是全局对象依赖图的唯一创建者
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+
+import ApplicationServices
+import AppKit
+import CoreGraphics
+import SwiftUI
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var model: AppModel?
+    private var statusBarController: StatusBarController?
+    private var settingsWindowController: SettingsWindowController?
+    private let permissionDiagnostics = PermissionDiagnostics()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+        promptPermissionsIfNeeded()
+
+        let settings = AppSettings()
+        let model = AppModel(settings: settings)
+        self.model = model
+
+        settingsWindowController = SettingsWindowController(
+            contentView: SettingsView(
+                settings: settings,
+                diagnostics: permissionDiagnostics,
+                onTest: { [weak model] in
+                    await model?.testLLMConfiguration()
+                },
+                onRefreshPermissions: { [weak self] in
+                    self?.permissionDiagnostics.refresh()
+                },
+                onRequestPermissions: { [weak self] in
+                    self?.permissionDiagnostics.requestMissingPermissions()
+                },
+                onSave: { [weak self] in
+                    self?.settingsWindowController?.close()
+                }
+            )
+        )
+
+        statusBarController = StatusBarController(model: model) { [weak self] in
+            self?.settingsWindowController?.present()
+        }
+
+        model.start()
+    }
+
+    private func promptPermissionsIfNeeded() {
+        let accessibilityOptions = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        _ = AXIsProcessTrustedWithOptions(accessibilityOptions)
+        _ = CGRequestListenEventAccess()
+        _ = CGRequestPostEventAccess()
+    }
+}

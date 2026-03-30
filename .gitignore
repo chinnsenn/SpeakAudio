@@ -1,0 +1,45 @@
+# ========================
+# macOS
+# ========================
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# ========================
+# Xcode / Swift
+# ========================
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+*.xccheckout
+*.xcscmblueprint
+DerivedData/
+
+# ========================
+# Swift Package Manager
+# ========================
+.build/
+.swiftpm/
+*.resolved
+
+# ========================
+# Build Output
+# ========================
+dist/
+
+# ========================
+# Credentials & Secrets
+# ========================
+*.env
+*.env.*
+Secrets.swift
+APIKeys.swift
+
+# ========================
+# Editor
+# ========================
+.vscode/
+*.swp
+*.swo
+*~
