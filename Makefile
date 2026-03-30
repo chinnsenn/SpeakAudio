@@ -3,6 +3,8 @@ CONFIG ?= release
 BUILD_DIR := .build/$(CONFIG)
 DIST_DIR := dist
 APP_DIR := $(DIST_DIR)/$(APP_NAME).app
+INSTALL_DIR := /Applications
+INSTALLED_APP := $(INSTALL_DIR)/$(APP_NAME).app
 EXECUTABLE := $(BUILD_DIR)/$(APP_NAME)
 
 .PHONY: build run install clean
@@ -16,13 +18,13 @@ build:
 	chmod +x $(APP_DIR)/Contents/MacOS/$(APP_NAME)
 	codesign --force --deep --sign - $(APP_DIR)
 
-run: build
-	open $(APP_DIR)
+run: install
+	open $(INSTALLED_APP)
 
 install: build
-	rm -rf /Applications/$(APP_NAME).app
-	mkdir -p /Applications
-	cp -R $(APP_DIR) /Applications/$(APP_NAME).app
+	rm -rf $(INSTALLED_APP)
+	mkdir -p $(INSTALL_DIR)
+	cp -R $(APP_DIR) $(INSTALLED_APP)
 
 clean:
 	swift package clean

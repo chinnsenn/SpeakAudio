@@ -8,7 +8,7 @@ Sources/ - 主代码树 (1子目录: SpeakAudio)
 
 <config>
 Package.swift - SwiftPM 可执行目标与 macOS 14 约束
-Makefile - build/run/install/clean 与 .app bundle 封装签名
+Makefile - build/run/install/clean、.app bundle 封装签名与 /Applications 稳定启动路径
 </config>
 
 法则: 极简·稳定·导航·版本精确
