@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 AppKit 剪贴板、Carbon 输入源 API 与 CGEvent 键盘事件
+ * [INPUT]: 依赖 AppKit 剪贴板/NSWorkspace、Carbon 输入源 API、CGEvent 键盘事件、AX 能力探测与 AXManualAccessibility 激活
  * [OUTPUT]: 对外提供 TextInjector，将文本安全注入当前聚焦输入框
- * [POS]: Input 模块的最终出口，负责输入源切换、粘贴与恢复现场
+ * [POS]: Input 模块的最终出口，负责 Electron AX 激活、焦点检测（系统级+应用级）、输入源切换与粘贴
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -80,36 +80,104 @@ final class TextInjector {
         return true
     }
 
+    // ─── Focused Input Detection ────────────────────────────────────────
+
     private static func hasFocusedInputElement() -> Bool {
+        // Electron / Chromium 默认不暴露完整 AX 树，必须先激活
+        activateAccessibilityTreeIfNeeded()
+
         let system = AXUIElementCreateSystemWide()
         var focusedObject: CFTypeRef?
-        let status = AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &focusedObject)
-        guard status == .success, let focusedObject else { return false }
+        let status = AXUIElementCopyAttributeValue(
+            system, kAXFocusedUIElementAttribute as CFString, &focusedObject
+        )
 
-        let element = unsafeBitCast(focusedObject, to: AXUIElement.self)
-        if isEditableTextElement(element) {
-            return true
+        if status == .success, let focusedObject {
+            let element = unsafeBitCast(focusedObject, to: AXUIElement.self)
+            if isEditableElement(element) { return true }
+            if findEditableDescendant(of: element, maxDepth: 4) { return true }
         }
 
-        var focusedWindowObject: CFTypeRef?
-        let windowStatus = AXUIElementCopyAttributeValue(system, kAXFocusedWindowAttribute as CFString, &focusedWindowObject)
-        guard windowStatus == .success, let focusedWindowObject else { return false }
-        let window = unsafeBitCast(focusedWindowObject, to: AXUIElement.self)
-        return isEditableTextElement(window)
+        // 系统级查询失败（Electron 常见）→ app 级查询
+        return appLevelFocusCheck()
     }
 
-    private static func isEditableTextElement(_ element: AXUIElement) -> Bool {
-        if booleanAttribute(kAXFocusedAttribute as CFString, on: element) == true,
-           booleanAttribute(kAXEnabledAttribute as CFString, on: element) != false,
-           attributeExists(kAXSelectedTextRangeAttribute as CFString, on: element) {
+    // ─── Electron AX Tree Activation ────────────────────────────────────
+    // Chromium 出于性能考虑懒加载 AX 树，需要手动激活
+
+    private static func activateAccessibilityTreeIfNeeded() {
+        guard let frontApp = NSWorkspace.shared.frontmostApplication else { return }
+        let appElement = AXUIElementCreateApplication(frontApp.processIdentifier)
+        // 对非 Electron 应用调用无副作用，对 Electron 应用激活完整 AX 树
+        AXUIElementSetAttributeValue(
+            appElement, "AXManualAccessibility" as CFString, kCFBooleanTrue
+        )
+    }
+
+    // ─── App-Level Focus Fallback ───────────────────────────────────────
+    // 某些应用的焦点元素只能通过 app 级查询获取
+
+    private static func appLevelFocusCheck() -> Bool {
+        guard let frontApp = NSWorkspace.shared.frontmostApplication else { return false }
+        let appElement = AXUIElementCreateApplication(frontApp.processIdentifier)
+
+        var focusedRef: CFTypeRef?
+        let status = AXUIElementCopyAttributeValue(
+            appElement, kAXFocusedUIElementAttribute as CFString, &focusedRef
+        )
+        guard status == .success, let focusedRef else { return false }
+
+        let element = unsafeBitCast(focusedRef, to: AXUIElement.self)
+        if isEditableElement(element) { return true }
+        return findEditableDescendant(of: element, maxDepth: 4)
+    }
+
+    // ─── Capability-Based Editability Probe ─────────────────────────────
+    // 哲学：不问 "你是谁（role）"，只问 "你能接受文字吗（settable value）"
+
+    private static func isEditableElement(_ element: AXUIElement) -> Bool {
+        // 最可靠的信号：Value 属性可写 = 接受文字输入
+        var settable: DarwinBoolean = false
+        let settableStatus = AXUIElementIsAttributeSettable(
+            element, kAXValueAttribute as CFString, &settable
+        )
+        if settableStatus == .success, settable.boolValue { return true }
+
+        // 辅助信号：SelectedTextRange 存在 = 文本编辑区域
+        if attributeExists(kAXSelectedTextRangeAttribute as CFString, on: element) {
             return true
         }
 
+        // 角色兜底：某些框架的 Value 不报 settable，但角色明确
         let role = stringAttribute(kAXRoleAttribute as CFString, on: element) ?? ""
         return role == kAXTextFieldRole as String
             || role == kAXTextAreaRole as String
             || role == "AXSearchField"
             || role == kAXComboBoxRole as String
+            || role == "AXWebArea"  // Electron / WebKit 编辑区域
+    }
+
+    // ─── Recursive Descendant Search ────────────────────────────────────
+    // 限制深度避免在庞大 AX 树中爆炸
+
+    private static func findEditableDescendant(of element: AXUIElement, maxDepth: Int) -> Bool {
+        guard maxDepth > 0 else { return false }
+
+        var childrenRef: CFTypeRef?
+        let status = AXUIElementCopyAttributeValue(
+            element, kAXChildrenAttribute as CFString, &childrenRef
+        )
+        guard status == .success, let childrenRef else { return false }
+
+        let children = unsafeBitCast(childrenRef, to: CFArray.self) as [AnyObject]
+        for child in children {
+            let childElement = unsafeBitCast(child, to: AXUIElement.self)
+            if isEditableElement(childElement) { return true }
+            if findEditableDescendant(of: childElement, maxDepth: maxDepth - 1) {
+                return true
+            }
+        }
+        return false
     }
 
     private static func attributeExists(_ attribute: CFString, on element: AXUIElement) -> Bool {
@@ -118,12 +186,6 @@ final class TextInjector {
         return status == .success && value != nil
     }
 
-    private static func booleanAttribute(_ attribute: CFString, on element: AXUIElement) -> Bool? {
-        var value: CFTypeRef?
-        let status = AXUIElementCopyAttributeValue(element, attribute, &value)
-        guard status == .success, let value else { return nil }
-        return (value as? Bool)
-    }
 
     private static func stringAttribute(_ attribute: CFString, on element: AXUIElement) -> String? {
         var value: CFTypeRef?

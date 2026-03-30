@@ -43,3 +43,5 @@ APIKeys.swift
 *.swp
 *.swo
 *~
+
+.agents/

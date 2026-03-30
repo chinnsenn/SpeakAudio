@@ -20,9 +20,9 @@ run: build
 	open $(APP_DIR)
 
 install: build
-	rm -rf $$HOME/Applications/$(APP_NAME).app
-	mkdir -p $$HOME/Applications
-	cp -R $(APP_DIR) $$HOME/Applications/$(APP_NAME).app
+	rm -rf /Applications/$(APP_NAME).app
+	mkdir -p /Applications
+	cp -R $(APP_DIR) /Applications/$(APP_NAME).app
 
 clean:
 	swift package clean
