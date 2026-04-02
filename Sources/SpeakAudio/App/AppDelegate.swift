@@ -14,16 +14,18 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var model: AppModel?
     private var statusBarController: StatusBarController?
+    private var onboardingWindowController: OnboardingWindowController?
     private var settingsWindowController: SettingsWindowController?
     private let permissionDiagnostics = PermissionDiagnostics()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
-        promptPermissionsIfNeeded()
 
         let settings = AppSettings()
         let model = AppModel(settings: settings)
         self.model = model
+        
+        onboardingWindowController = OnboardingWindowController(diagnostics: permissionDiagnostics)
 
         settingsWindowController = SettingsWindowController(
             contentView: SettingsView(
@@ -32,11 +34,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 onTest: { [weak model] in
                     await model?.testLLMConfiguration()
                 },
-                onRefreshPermissions: { [weak self] in
-                    self?.permissionDiagnostics.refresh()
-                },
                 onRequestPermissions: { [weak self] in
-                    self?.permissionDiagnostics.requestMissingPermissions()
+                    self?.settingsWindowController?.close()
+                    self?.onboardingWindowController?.present()
                 },
                 onSave: { [weak self] in
                     self?.settingsWindowController?.close()
@@ -44,17 +44,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
         )
 
-        statusBarController = StatusBarController(model: model) { [weak self] in
+        statusBarController = StatusBarController(model: model, diagnostics: permissionDiagnostics) { [weak self] in
             self?.settingsWindowController?.present()
+        } onShowOnboarding: { [weak self] in
+            self?.onboardingWindowController?.present()
         }
 
         model.start()
-    }
-
-    private func promptPermissionsIfNeeded() {
-        let accessibilityOptions = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-        _ = AXIsProcessTrustedWithOptions(accessibilityOptions)
-        _ = CGRequestListenEventAccess()
-        _ = CGRequestPostEventAccess()
+        
+        if !permissionDiagnostics.isFullyGranted {
+            onboardingWindowController?.present()
+        }
     }
 }

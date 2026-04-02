@@ -52,10 +52,6 @@ final class AppModel {
             showTransientMessage("Fn 全局监听启动失败")
             hideOverlaySoon()
         }
-
-        Task {
-            _ = await speechService.requestPermissions()
-        }
     }
 
     func select(language: AppLanguage) {

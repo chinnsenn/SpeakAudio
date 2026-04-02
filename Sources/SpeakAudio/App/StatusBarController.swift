@@ -11,7 +11,10 @@ import AppKit
 final class StatusBarController: NSObject {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let model: AppModel
+    private let diagnostics: PermissionDiagnostics
     private let openSettings: () -> Void
+    private let onShowOnboarding: () -> Void
+    
     private let menu = NSMenu()
     private let languageMenu = NSMenu()
     private let llmMenu = NSMenu()
@@ -19,12 +22,17 @@ final class StatusBarController: NSObject {
     private let llmRootItem = NSMenuItem(title: "LLM Refinement", action: nil, keyEquivalent: "")
     private let llmToggleItem = NSMenuItem(title: "启用 LLM Refinement", action: nil, keyEquivalent: "")
     private let llmStatusItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let permissionWarningItem = NSMenuItem(title: "⚠️ 系统权限缺失", action: #selector(handleShowOnboarding), keyEquivalent: "")
+    
     private var languageItems: [AppLanguage: NSMenuItem] = [:]
     private var settingsObserver: NSObjectProtocol?
+    @ObservationIgnored private var diagnosticsObservation: Any?
 
-    init(model: AppModel, openSettings: @escaping () -> Void) {
+    init(model: AppModel, diagnostics: PermissionDiagnostics, openSettings: @escaping () -> Void, onShowOnboarding: @escaping () -> Void) {
         self.model = model
+        self.diagnostics = diagnostics
         self.openSettings = openSettings
+        self.onShowOnboarding = onShowOnboarding
         super.init()
         configure()
     }
@@ -38,6 +46,8 @@ final class StatusBarController: NSObject {
     private func configure() {
         statusItem.button?.image = NSImage(systemSymbolName: "waveform.badge.mic", accessibilityDescription: "SpeakAudio")
         statusItem.button?.imagePosition = .imageOnly
+        permissionWarningItem.target = self
+        
         buildMenu()
         refreshMenuState()
 
@@ -50,9 +60,34 @@ final class StatusBarController: NSObject {
                 self?.refreshMenuState()
             }
         }
+        
+        diagnosticsObservation = withObservationTracking({
+            _ = diagnostics.isFullyGranted
+        }, onChange: {
+            Task { @MainActor [weak self] in
+                self?.refreshMenuState()
+                self?.reobserveDiagnostics()
+            }
+        })
+    }
+    
+    private func reobserveDiagnostics() {
+        diagnosticsObservation = withObservationTracking({
+            _ = diagnostics.isFullyGranted
+        }, onChange: {
+            Task { @MainActor [weak self] in
+                self?.refreshMenuState()
+                self?.reobserveDiagnostics()
+            }
+        })
     }
 
     private func buildMenu() {
+        if !diagnostics.isFullyGranted {
+            menu.addItem(permissionWarningItem)
+            menu.addItem(.separator())
+        }
+        
         languageRootItem.submenu = languageMenu
         llmRootItem.submenu = llmMenu
         menu.addItem(languageRootItem)
@@ -84,12 +119,47 @@ final class StatusBarController: NSObject {
     }
 
     private func refreshMenuState() {
+        // 更新图标状态：如果缺少权限且没有红灯提示，加一点颜色区分
+        let tintColor: NSColor? = diagnostics.isFullyGranted ? nil : .systemOrange
+        let image = NSImage(systemSymbolName: "waveform.badge.mic", accessibilityDescription: "SpeakAudio")
+        if let tintColor {
+            image?.isTemplate = false
+            image?.lockFocus()
+            tintColor.set()
+            let rect = NSRect(origin: .zero, size: image!.size)
+            rect.fill(using: .sourceAtop)
+            image?.unlockFocus()
+        } else {
+            image?.isTemplate = true
+        }
+        statusItem.button?.image = image
+
+        // 动态插入或移除警告项
+        if diagnostics.isFullyGranted {
+            if menu.items.contains(permissionWarningItem) {
+                menu.removeItem(permissionWarningItem)
+                if menu.items.first?.isSeparatorItem == true {
+                    menu.removeItem(at: 0)
+                }
+            }
+        } else {
+            if !menu.items.contains(permissionWarningItem) {
+                menu.insertItem(permissionWarningItem, at: 0)
+                menu.insertItem(.separator(), at: 1)
+            }
+        }
+
         for (language, item) in languageItems {
             item.state = model.settings.selectedLanguage == language ? .on : .off
         }
 
         llmToggleItem.state = model.settings.llmEnabled ? .on : .off
         llmStatusItem.title = "状态: \(model.settings.llmConfiguration != nil ? "已配置" : "未配置")"
+    }
+
+    @objc
+    private func handleShowOnboarding() {
+        onShowOnboarding()
     }
 
     @objc
