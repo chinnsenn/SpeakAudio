@@ -20,6 +20,7 @@ final class AppModel {
     }
 
     let settings: AppSettings
+    private let diagnostics: PermissionDiagnostics
 
     private let speechService = SpeechRecognitionService()
     private let fnMonitor = FnKeyMonitor()
@@ -29,8 +30,9 @@ final class AppModel {
 
     private var sessionState: SessionState = .idle
 
-    init(settings: AppSettings) {
+    init(settings: AppSettings, diagnostics: PermissionDiagnostics) {
         self.settings = settings
+        self.diagnostics = diagnostics
         fnMonitor.onPressChanged = { [weak self] isDown in
             Task { @MainActor [weak self] in
                 if isDown {
@@ -46,7 +48,10 @@ final class AppModel {
         do {
             try fnMonitor.start()
         } catch let error as FnKeyMonitor.StartError {
-            showTransientMessage(error.errorDescription ?? "Fn 全局监听启动失败")
+            let message = diagnostics.items.first(where: { $0.id == "accessibility" })?.state == .stale 
+                ? "辅助功能权限失效，请在设置中重置"
+                : (error.errorDescription ?? "Fn 全局监听启动失败")
+            showTransientMessage(message)
             hideOverlaySoon()
         } catch {
             showTransientMessage("Fn 全局监听启动失败")
@@ -137,7 +142,10 @@ final class AppModel {
             try? await Task.sleep(for: .milliseconds(120))
             transition(to: .idle)
         } catch let error as TextInjector.InjectionError {
-            showTransientMessage(error.errorDescription ?? "文字插入失败")
+            let message = (error == .accessibilityDenied && diagnostics.items.first(where: { $0.id == "accessibility" })?.state == .stale)
+                ? "辅助功能权限失效，请重置"
+                : (error.errorDescription ?? "文字插入失败")
+            showTransientMessage(message)
             hideOverlaySoon()
         } catch {
             showTransientMessage("文字插入失败")

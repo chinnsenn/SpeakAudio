@@ -27,26 +27,26 @@ struct OnboardingView: View {
             }
             .padding(.top, 24)
 
-            VStack(spacing: 16) {
+                        VStack(spacing: 16) {
                 PermissionCard(
                     title: "辅助功能",
                     description: "全局读取焦点输入框并注入文本。",
                     icon: "keyboard",
-                    isGranted: diagnostics.items.first(where: { $0.id == "accessibility" })?.state == .granted,
+                    state: diagnostics.items.first(where: { $0.id == "accessibility" })?.state ?? .missing,
                     onAuthorize: { diagnostics.requestAccessibility() }
                 )
                 PermissionCard(
                     title: "麦克风",
                     description: "捕获您的语音输入。",
                     icon: "mic.fill",
-                    isGranted: diagnostics.items.first(where: { $0.id == "microphone" })?.state == .granted,
+                    state: diagnostics.items.first(where: { $0.id == "microphone" })?.state ?? .missing,
                     onAuthorize: { diagnostics.requestMicrophone() }
                 )
                 PermissionCard(
                     title: "语音识别",
                     description: "将您的语音在本地端调用 Apple Speech 转义。",
                     icon: "waveform",
-                    isGranted: diagnostics.items.first(where: { $0.id == "speech-recognition" })?.state == .granted,
+                    state: diagnostics.items.first(where: { $0.id == "speech-recognition" })?.state ?? .missing,
                     onAuthorize: { diagnostics.requestSpeechRecognition() }
                 )
             }
@@ -75,35 +75,95 @@ private struct PermissionCard: View {
     let title: String
     let description: String
     let icon: String
-    let isGranted: Bool
+    let state: PermissionItem.State
     let onAuthorize: () -> Void
+    @State private var showHelp = false
+
+    var isGranted: Bool { state == .granted }
 
     var body: some View {
         HStack(spacing: 16) {
-            ZStack {
-                Circle()
-                    .fill(isGranted ? Color.green.opacity(0.15) : Color.accentColor.opacity(0.1))
-                    .frame(width: 44, height: 44)
-                Image(systemName: isGranted ? "checkmark" : icon)
-                    .font(.title2)
-                    .foregroundStyle(isGranted ? .green : .accentColor)
-                    .contentTransition(.symbolEffect(.replace))
+            statusIconView
+            textContentView
+            Spacer()
+            actionButtonView
+        }
+        .padding()
+        .background(cardBackground)
+        .overlay(cardBorder)
+        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: state)
+    }
+
+    private var statusIconView: some View {
+        ZStack {
+            Circle()
+                .fill(statusColor.opacity(0.15))
+                .frame(width: 44, height: 44)
+            Image(systemName: statusIcon)
+                .font(.title2)
+                .foregroundStyle(statusColor)
+                .contentTransition(.symbolEffect(.replace))
+        }
+    }
+
+    private var textContentView: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.headline)
+            
+            if state == .stale {
+                staleGuidanceView
+            } else {
+                standardDescriptionView
             }
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(.headline)
-                Text(description)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            if showHelp && title == "辅助功能" {
+                helpTooltipView
             }
+        }
+    }
+
+    private var staleGuidanceView: some View {
+        Text("⚠️ 授权偏移：请在侧边列表点击 '-' 删除本 App，再重启 App 重新添加。")
+            .font(.caption)
+            .fontWeight(.medium)
+            .foregroundStyle(.orange)
+    }
+
+    private var standardDescriptionView: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(description)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             
-            Spacer()
-            
-            if !isGranted {
-                Button("去授权", action: onAuthorize)
+            if title == "辅助功能" && state == .missing {
+                Button(action: { showHelp.toggle() }) {
+                    Text("授权遇到问题?")
+                        .font(.caption2)
+                        .foregroundStyle(Color.accentColor)
+                        .underline()
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var helpTooltipView: some View {
+        Text("提示：若系统列表已勾选但仍无效，请选中本 App 点击 '-' 删除，随后重启 App 重新添加。")
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .padding(8)
+            .background(Color.accentColor.opacity(0.05), in: RoundedRectangle(cornerRadius: 6))
+            .padding(.top, 4)
+    }
+
+    private var actionButtonView: some View {
+        Group {
+            if state != .granted {
+                Button(state == .stale ? "去重置" : "去授权", action: onAuthorize)
                     .buttonStyle(.bordered)
+                    .tint(state == .stale ? .orange : .accentColor)
             } else {
                 Text("已授权")
                     .font(.system(.subheadline, design: .rounded).weight(.semibold))
@@ -113,16 +173,32 @@ private struct PermissionCard: View {
                     .background(Color.green.opacity(0.15), in: Capsule())
             }
         }
-        .padding()
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(Color(NSColor.controlBackgroundColor))
-                .shadow(color: .black.opacity(0.05), radius: 5, y: 2)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(isGranted ? Color.green.opacity(0.4) : Color.clear, lineWidth: 1)
-        )
-        .animation(.spring(response: 0.4, dampingFraction: 0.8), value: isGranted)
+    }
+
+    private var cardBackground: some View {
+        RoundedRectangle(cornerRadius: 12)
+            .fill(Color(NSColor.controlBackgroundColor))
+            .shadow(color: .black.opacity(0.05), radius: 5, y: 2)
+    }
+
+    private var cardBorder: some View {
+        RoundedRectangle(cornerRadius: 12)
+            .stroke(isGranted ? Color.green.opacity(0.4) : (state == .stale ? Color.orange.opacity(0.4) : Color.clear), lineWidth: 1)
+    }
+
+    private var statusColor: Color {
+        switch state {
+        case .granted: return .green
+        case .stale: return .orange
+        case .missing: return .accentColor
+        }
+    }
+
+    private var statusIcon: String {
+        switch state {
+        case .granted: return "checkmark"
+        case .stale: return "exclamationmark.triangle.fill"
+        case .missing: return icon
+        }
     }
 }

@@ -22,7 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)
 
         let settings = AppSettings()
-        let model = AppModel(settings: settings)
+        let model = AppModel(settings: settings, diagnostics: permissionDiagnostics)
         self.model = model
         
         onboardingWindowController = OnboardingWindowController(diagnostics: permissionDiagnostics)

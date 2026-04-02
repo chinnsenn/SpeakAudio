@@ -16,11 +16,13 @@ struct PermissionItem: Identifiable, Equatable {
     enum State: Equatable {
         case granted
         case missing
+        case stale // 授权已在系统列表，但 API 实际不可用（需重置）
 
         var title: String {
             switch self {
             case .granted: return "已允许"
             case .missing: return "未允许"
+            case .stale: return "需重置"
             }
         }
     }
@@ -65,7 +67,7 @@ final class PermissionDiagnostics {
                 id: "accessibility",
                 title: "辅助功能",
                 detail: "全局监听快捷键与访问焦点输入框依赖它。",
-                state: AXIsProcessTrusted() ? .granted : .missing
+                state: checkAccessibilityAccess()
             ),
             PermissionItem(
                 id: "microphone",
@@ -82,10 +84,44 @@ final class PermissionDiagnostics {
         ]
     }
 
+    private func checkAccessibilityAccess() -> PermissionItem.State {
+        // 第一层：基础 API 状态
+        let isTrusted = AXIsProcessTrusted()
+        
+        // 第二层：Truth Probe (真相同构探针)
+        // 即使 AXIsProcessTrusted 返回 true，系统数据库也可能失效
+        // 我们通过尝试读取一个最基础的系统级属性来探测
+        let systemWide = AXUIElementCreateSystemWide()
+        var focusedElement: CFTypeRef?
+        let status = AXUIElementCopyAttributeValue(systemWide, kAXFocusedUIElementAttribute as CFString, &focusedElement)
+        
+        if isTrusted {
+            // 如果 API 宣称授权，但实际调用返回 apiDisabled 或拒绝，则判定为 stale
+            if status == .apiDisabled || status == .failure {
+                return .stale
+            }
+            return .granted
+        } else {
+            return .missing
+        }
+    }
+
     func requestAccessibility() {
+        if checkAccessibilityAccess() == .stale {
+            openSystemAccessibilitySettings()
+            return
+        }
+        
         let accessibilityOptions = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         _ = AXIsProcessTrustedWithOptions(accessibilityOptions)
         scheduleRefresh()
+    }
+
+    func openSystemAccessibilitySettings() {
+        let urlString = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+        if let url = URL(string: urlString) {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     func requestMicrophone() {
