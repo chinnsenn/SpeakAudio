@@ -32,7 +32,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 settings: settings,
                 diagnostics: permissionDiagnostics,
                 onTest: { [weak model] in
-                    await model?.testLLMConfiguration()
+                    if let model = model {
+                        do {
+                            return try await model.testLLMConfiguration()
+                        } catch {
+                            return "链路异常：\(error.localizedDescription)"
+                        }
+                    }
+                    return "系统内部异常：环境未挂载"
                 },
                 onRequestPermissions: { [weak self] in
                     self?.settingsWindowController?.close()

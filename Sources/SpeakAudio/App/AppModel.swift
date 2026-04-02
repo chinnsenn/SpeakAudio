@@ -62,21 +62,14 @@ final class AppModel {
         settings.llmEnabled.toggle()
     }
 
-    func testLLMConfiguration() async {
+    func testLLMConfiguration() async throws -> String {
         guard let configuration = settings.llmConfiguration else {
-            showTransientMessage("请先填写完整的 LLM 配置")
-            hideOverlaySoon()
-            return
+            throw NSError(domain: "LLMError", code: 1, userInfo: [NSLocalizedDescriptionKey: "配置凭据缺失"])
         }
 
-        transition(to: .transientMessage(text: "正在测试 LLM 配置…"))
-        do {
-            let result = try await llm.refine(text: "杰森 配森 swift", configuration: configuration)
-            showTransientMessage("LLM 测试通过：\(result)")
-        } catch {
-            showTransientMessage("LLM 测试失败")
-        }
-        hideOverlaySoon()
+        // 发送极简探针，仅为了打通 TCP/TLS 及 API 认证链路
+        let _ = try await llm.refine(text: "Hello", configuration: configuration)
+        return "端点握手成功"
     }
 
     private func beginCapture() async {
