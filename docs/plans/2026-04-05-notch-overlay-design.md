@@ -92,8 +92,13 @@ Fn↑  → endCapture() → ... → transition(.idle)
 
 ## 多显示器处理
 
-始终取 `NSScreen.builtin`（内置屏），外接显示器不参与刘海定位。
-无内置屏（Mac mini / Mac Pro）时，DynamicNotchKit 自动降级为 floating。
+**策略：跟随主显示器（`NSScreen.main`）**
+
+- `NSScreen.main` 是系统设置中用户指定的「主显示器」（含菜单栏的那块屏）
+- 主显示器有刘海 → 显示在刘海区域
+- 主显示器无刘海（外接 4K / Mac mini）→ DynamicNotchKit 自动降级为 floating（菜单栏下方居中）
+
+这符合用户直觉：用户把哪块屏设为主屏，overlay 就跟着走，而不是强制绑定到内置屏。
 
 ```swift
 // NSScreen+Notch.swift
@@ -112,14 +117,9 @@ extension NSScreen {
 
     var hasNotch: Bool { notchSize != .zero }
 
-    static var builtin: NSScreen? {
-        screens.first { screen in
-            guard let id = screen.deviceDescription[
-                NSDeviceDescriptionKey("NSScreenNumber")
-            ] as? NSNumber else { return false }
-            return CGDisplayIsBuiltin(id.uint32Value) == 1
-        }
-    }
+    // 目标屏：主显示器（用户在系统偏好中设定，含菜单栏）
+    // 注意：NSScreen.main 在主显示器切换时会自动更新
+    static var target: NSScreen? { NSScreen.main }
 }
 ```
 
@@ -137,7 +137,8 @@ extension NSScreen {
 ## 验证计划
 
 1. 编译通过，无 warning
-2. 有刘海 MacBook Pro：Fn 按下 → 刘海展开，Fn 松开 → 收缩
-3. 无刘海设备（Intel / Mac mini）：floating 样式正常出现在菜单栏下方
-4. 外接 4K 显示器接入时：overlay 仍显示在内置屏刘海区，不出现在外接屏
-5. 文字变化时宽度动画正常（animateResize 等效行为）
+2. 有刘海 MacBook Pro（单屏）：Fn 按下 → 刘海展开，Fn 松开 → 收缩
+3. 无刘海设备（Intel / Mac mini）：floating 样式出现在菜单栏下方居中
+4. 外接显示器为「主显示器」时：overlay 显示在外接屏菜单栏下方（floating）
+5. 内置屏为「主显示器」+ 外接屏接入：overlay 显示在内置屏刘海区
+6. 文字变化时宽度动画正常（animateResize 等效行为）
