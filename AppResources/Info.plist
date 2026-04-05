@@ -26,5 +26,9 @@
     <string>SpeakAudio 使用语音识别将你的讲话转换为当前输入框中的文字。</string>
     <key>NSMicrophoneUsageDescription</key>
     <string>SpeakAudio 需要访问麦克风以在按住 Fn 键时录音。</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
+    <key>CFBundleIconName</key>
+    <string>AppIcon</string>
 </dict>
 </plist>
