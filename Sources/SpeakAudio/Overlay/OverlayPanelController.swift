@@ -21,9 +21,9 @@ final class OverlayPanelController {
         hostingView.translatesAutoresizingMaskIntoConstraints = false
 
         panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 280, height: 56),
+            contentRect: NSRect(x: 0, y: 0, width: 280, height: 64),
             styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered,
+            backing: .buffe嗯red,
             defer: false
         )
         panel.isFloatingPanel = true
@@ -37,10 +37,11 @@ final class OverlayPanelController {
 
         let visualEffect = NSVisualEffectView()
         visualEffect.material = .hudWindow
+        visualEffect.appearance = NSAppearance(named: .vibrantDark)
         visualEffect.state = .active
         visualEffect.blendingMode = .behindWindow
         visualEffect.wantsLayer = true
-        visualEffect.layer?.cornerRadius = 28
+        visualEffect.layer?.cornerRadius = 32
         visualEffect.layer?.cornerCurve = .continuous
         visualEffect.layer?.masksToBounds = true
 
@@ -95,7 +96,7 @@ final class OverlayPanelController {
         let width = measuredWidth(for: viewModel.text)
         var frame = panel.frame
         frame.size.width = width
-        frame.size.height = 56
+        frame.size.height = 64
         frame.origin = bottomCenterOrigin(for: frame.size)
 
         if animated {
@@ -114,8 +115,8 @@ final class OverlayPanelController {
             .font: NSFont.systemFont(ofSize: 19, weight: .semibold)
         ]
         let measured = ceil((text as NSString).size(withAttributes: attributes).width)
-        let labelWidth = min(max(measured, 160), 560)
-        return 20 + 44 + 14 + labelWidth + 20
+        let labelWidth = min(max(measured, 140), 540)
+        return 20 + 48 + 16 + labelWidth + 20
     }
 
     private func positionAtBottomCenter() {
