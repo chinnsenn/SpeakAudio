@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 AppKit 菜单栏 API，依赖 AppModel 与 AppSettings 提供状态和动作
  * [OUTPUT]: 对外提供 StatusBarController，构建菜单栏图标和菜单树
- * [POS]: App 模块的用户入口，暴露语言切换、LLM 菜单、设置与退出
+ * [POS]: App 模块的用户入口，暴露语言切换、系统设置与退出，LLM 逻辑已收口至设置窗口
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -17,11 +17,7 @@ final class StatusBarController: NSObject {
     
     private let menu = NSMenu()
     private let languageMenu = NSMenu()
-    private let llmMenu = NSMenu()
     private let languageRootItem = NSMenuItem(title: "语言", action: nil, keyEquivalent: "")
-    private let llmRootItem = NSMenuItem(title: "LLM Refinement", action: nil, keyEquivalent: "")
-    private let llmToggleItem = NSMenuItem(title: "启用 LLM Refinement", action: nil, keyEquivalent: "")
-    private let llmStatusItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let permissionWarningItem = NSMenuItem(title: "⚠️ 系统权限缺失", action: #selector(handleShowOnboarding), keyEquivalent: "")
     
     private var languageItems: [AppLanguage: NSMenuItem] = [:]
@@ -89,9 +85,7 @@ final class StatusBarController: NSObject {
         }
         
         languageRootItem.submenu = languageMenu
-        llmRootItem.submenu = llmMenu
         menu.addItem(languageRootItem)
-        menu.addItem(llmRootItem)
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Settings…", action: #selector(handleOpenSettings), keyEquivalent: ",").configured(target: self))
         menu.addItem(NSMenuItem(title: "Quit", action: #selector(handleQuit), keyEquivalent: "q").configured(target: self))
@@ -108,14 +102,6 @@ final class StatusBarController: NSObject {
             languageItems[language] = item
             languageMenu.addItem(item)
         }
-
-        llmToggleItem.action = #selector(handleToggleLLM)
-        llmToggleItem.target = self
-        llmMenu.addItem(llmToggleItem)
-
-        llmStatusItem.isEnabled = false
-        llmMenu.addItem(llmStatusItem)
-        llmMenu.addItem(NSMenuItem(title: "Settings…", action: #selector(handleOpenSettings), keyEquivalent: "").configured(target: self))
     }
 
     private func refreshMenuState() {
@@ -152,9 +138,6 @@ final class StatusBarController: NSObject {
         for (language, item) in languageItems {
             item.state = model.settings.selectedLanguage == language ? .on : .off
         }
-
-        llmToggleItem.state = model.settings.llmEnabled ? .on : .off
-        llmStatusItem.title = "状态: \(model.settings.llmConfiguration != nil ? "已配置" : "未配置")"
     }
 
     @objc
@@ -166,12 +149,6 @@ final class StatusBarController: NSObject {
     private func handleSelectLanguage(_ sender: NSMenuItem) {
         guard let language = sender.representedObject as? AppLanguage else { return }
         model.select(language: language)
-        refreshMenuState()
-    }
-
-    @objc
-    private func handleToggleLLM() {
-        model.toggleLLM()
         refreshMenuState()
     }
 

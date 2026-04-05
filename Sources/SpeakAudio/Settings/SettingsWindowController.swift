@@ -13,11 +13,11 @@ final class SettingsWindowController: NSWindowController {
     init(contentView: SettingsView) {
         let hostingController = NSHostingController(rootView: contentView)
         let window = NSWindow(contentViewController: hostingController)
-        window.title = "设置"
+        window.title = "SpeakAudio Settings"
         window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
-        window.setContentSize(NSSize(width: 520, height: 550))
+        window.setContentSize(NSSize(width: 520, height: 480))
         window.center()
         super.init(window: window)
         shouldCascadeWindows = false

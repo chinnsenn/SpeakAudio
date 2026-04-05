@@ -45,8 +45,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     self?.settingsWindowController?.close()
                     self?.onboardingWindowController?.present()
                 },
-                onSave: { [weak self] in
-                    self?.settingsWindowController?.close()
+                onSave: {
+                    // 实时同步已由 AppSettings.didSet 完成，此处无需额外动作
+                    // 修复了输入 LLM 配置时窗口意外关闭的 Bug
                 }
             )
         )

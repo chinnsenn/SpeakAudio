@@ -1,11 +1,25 @@
 /**
  * [INPUT]: 依赖 SwiftUI，依赖 AppSettings 与 LLMRefinementService 和 PermissionDiagnostics
- * [OUTPUT]: 对外提供 SettingsView 设置页
- * [POS]: Settings 模块的用户界面，被设置窗口承载
+ * [OUTPUT]: 对外提供 SettingsView 设置页 (多标签结构)
+ * [POS]: Settings 模块的用户界面，被设置窗口承载，支持通用与校正 (Refinement) 配置切换
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 import SwiftUI
+
+enum SettingsTab: String, CaseIterable, Identifiable {
+    case general = "通用"
+    case refinement = "校正"
+    
+    var id: String { rawValue }
+    
+    var icon: String {
+        switch self {
+        case .general: return "gearshape.fill"
+        case .refinement: return "sparkles"
+        }
+    }
+}
 
 struct SettingsView: View {
     @Bindable var settings: AppSettings
@@ -14,15 +28,152 @@ struct SettingsView: View {
     let onRequestPermissions: @MainActor () -> Void
     let onSave: @MainActor () -> Void
 
+    @State private var selectedTab: SettingsTab = .general
     @State private var isTesting = false
     @State private var testResult: String?
 
+    var body: some View {
+        VStack(spacing: 0) {
+            // Custom Navigation Header
+            HStack(spacing: 20) {
+                ForEach(SettingsTab.allCases) { tab in
+                    Button {
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                            selectedTab = tab
+                        }
+                    } label: {
+                        VStack(spacing: 6) {
+                            HStack(spacing: 8) {
+                                Image(systemName: tab.icon)
+                                    .font(.system(size: 14, weight: .medium))
+                                Text(tab.rawValue)
+                                    .font(.system(size: 13, weight: .medium))
+                            }
+                            .foregroundStyle(selectedTab == tab ? Color.accentColor : .secondary)
+                            
+                            // Indicator
+                            RoundedRectangle(cornerRadius: 1)
+                                .fill(selectedTab == tab ? Color.accentColor : Color.clear)
+                                .frame(height: 2)
+                                .padding(.horizontal, 4)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+                Spacer()
+            }
+            .padding(.top, 44) // Offset for traffic lights
+            .padding(.horizontal, 32)
+            .padding(.bottom, 8)
+            .background(Color(NSColor.windowBackgroundColor))
+            
+            Divider()
+            
+            // Content
+            ZStack {
+                Color(NSColor.windowBackgroundColor).ignoresSafeArea()
+                
+                if selectedTab == .general {
+                    GeneralSettingsView(
+                        diagnostics: diagnostics,
+                        onRequestPermissions: onRequestPermissions
+                    )
+                    .transition(.asymmetric(insertion: .move(edge: .leading).combined(with: .opacity), removal: .move(edge: .trailing).combined(with: .opacity)))
+                } else {
+                    RefinementSettingsView(
+                        settings: settings,
+                        isTesting: $isTesting,
+                        testResult: $testResult,
+                        onTest: onTest,
+                        onSave: onSave
+                    )
+                    .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
+                }
+            }
+        }
+        .frame(width: 520, height: 480) 
+    }
+}
+
+private struct GeneralSettingsView: View {
+    let diagnostics: PermissionDiagnostics
+    let onRequestPermissions: @MainActor () -> Void
+    
     var body: some View {
         ScrollView {
             VStack(spacing: 24) {
                 PermissionStatusCard(
                     isGranted: diagnostics.isFullyGranted,
                     onRequestPermissions: onRequestPermissions
+                )
+                
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("关于系统集成")
+                        .font(.headline)
+                    Text("SpeakAudio 需要监听全系统的 Fn 按键事件并将转录文字直接注入到当前焦点。这需要「辅助功能」和「语音识别」等核心权限。")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineSpacing(4)
+                }
+                .padding(20)
+                .background(
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(Color(NSColor.controlBackgroundColor).opacity(0.5))
+                )
+            }
+            .padding(32)
+        }
+    }
+}
+
+private struct RefinementSettingsView: View {
+    @Bindable var settings: AppSettings
+    @Binding var isTesting: Bool
+    @Binding var testResult: String?
+    let onTest: @MainActor () async -> String
+    let onSave: @MainActor () -> Void
+    
+    private var isConfigured: Bool {
+        settings.llmConfiguration != nil
+    }
+    
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 24) {
+                // LLM Status & Toggle Card
+                HStack(spacing: 16) {
+                    ZStack {
+                        Circle()
+                            .fill(settings.llmEnabled ? (isConfigured ? Color.green.opacity(0.15) : Color.orange.opacity(0.15)) : Color.gray.opacity(0.1))
+                            .frame(width: 44, height: 44)
+                        Image(systemName: settings.llmEnabled ? (isConfigured ? "sparkles" : "exclamationmark.triangle.fill") : "power.circle.fill")
+                            .font(.title2)
+                            .foregroundStyle(settings.llmEnabled ? (isConfigured ? .green : .orange) : .secondary)
+                    }
+                    
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("智能校正服务")
+                            .font(.headline)
+                        Text(settings.llmEnabled ? (isConfigured ? "正在为您的转录提供智能优化。" : "已启用但配置无效，请检查下方端点。") : "已禁用。转录结果将不经 AI 修正直接输出。")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    
+                    Spacer()
+                    
+                    Toggle("", isOn: $settings.llmEnabled)
+                        .toggleStyle(.switch)
+                        .scaleEffect(0.8)
+                }
+                .padding(20)
+                .background(
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(Color(NSColor.controlBackgroundColor))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12)
+                        .stroke(settings.llmEnabled ? (isConfigured ? Color.green.opacity(0.3) : Color.orange.opacity(0.4)) : Color.clear, lineWidth: 1)
                 )
 
                 LLMConfigCard(
@@ -32,13 +183,11 @@ struct SettingsView: View {
                     onTest: onTest,
                     onSave: onSave
                 )
+                .opacity(settings.llmEnabled ? 1.0 : 0.6)
+                .disabled(!settings.llmEnabled)
             }
             .padding(32)
-            // Add top padding offset to push content lower, respecting the transparent titlebar
-            .padding(.top, 16)
         }
-        .frame(width: 520, height: 550) 
-        .background(Color(NSColor.windowBackgroundColor))
     }
 }
 
@@ -65,7 +214,7 @@ private struct LLMConfigCard: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("LLM 端点配置")
                         .font(.headline)
-                    Text("输入与 OpenAI API 兼容的推理端点，配置自动保存。")
+                    Text("利用 OpenAI 兼容接口对识别文本进行智能校正与平滑处理。")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -78,7 +227,7 @@ private struct LLMConfigCard: View {
             
             // Form body
             VStack(spacing: 16) {
-                InputField(title: "API Base URL", text: $settings.apiBaseURL, prompt: "https://api.openai.com/v1/", onSave: onSave)
+                InputField(title: "Base URL", text: $settings.apiBaseURL, prompt: "https://api.openai.com/v1/", onSave: onSave)
                 SecureInputField(title: "API Key", text: $settings.apiKey, prompt: "sk-proj-...", onSave: onSave)
                 InputField(title: "Model ID", text: $settings.model, prompt: "gpt-4o-mini", onSave: onSave)
             }
@@ -122,7 +271,7 @@ private struct LLMConfigCard: View {
                 .animation(.easeInOut(duration: 0.2), value: isTesting)
             }
             .padding(16)
-            .background(Color(NSColor.textBackgroundColor).opacity(0.3)) // Subtle distinction for footer
+            .background(Color(NSColor.textBackgroundColor).opacity(0.3))
         }
         .background(
             RoundedRectangle(cornerRadius: 12)
@@ -143,10 +292,9 @@ private struct InputField: View {
     let onSave: () -> Void
     
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.system(.body, design: .monospaced))
-                .frame(width: 120, alignment: .trailing)
+                .font(.system(.caption, design: .monospaced))
                 .foregroundStyle(.secondary)
             TextField("", text: $text, prompt: Text(prompt))
                 .textFieldStyle(.roundedBorder)
@@ -163,10 +311,9 @@ private struct SecureInputField: View {
     let onSave: () -> Void
     
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.system(.body, design: .monospaced))
-                .frame(width: 120, alignment: .trailing)
+                .font(.system(.caption, design: .monospaced))
                 .foregroundStyle(.secondary)
             SecureField("", text: $text, prompt: Text(prompt))
                 .textFieldStyle(.roundedBorder)
@@ -227,3 +374,4 @@ private struct PermissionStatusCard: View {
         .animation(.spring(response: 0.4, dampingFraction: 0.8), value: isGranted)
     }
 }
+
