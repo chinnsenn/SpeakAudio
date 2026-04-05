@@ -10,9 +10,15 @@ let package = Package(
     products: [
         .executable(name: "SpeakAudio", targets: ["SpeakAudio"])
     ],
+    dependencies: [
+        .package(url: "https://github.com/MrKai77/DynamicNotchKit", from: "1.0.0")
+    ],
     targets: [
         .executableTarget(
             name: "SpeakAudio",
+            dependencies: [
+                .product(name: "DynamicNotchKit", package: "DynamicNotchKit")
+            ],
             exclude: [
                 "CLAUDE.md",
                 "App/CLAUDE.md",

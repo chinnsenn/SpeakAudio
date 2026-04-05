@@ -24,7 +24,7 @@ final class AppModel {
 
     private let speechService = SpeechRecognitionService()
     private let fnMonitor = FnKeyMonitor()
-    private let overlay = OverlayPanelController()
+    private let overlay = NotchOverlayController()
     private let injector = TextInjector()
     private let llm = LLMRefinementService()
 
@@ -176,19 +176,15 @@ final class AppModel {
     private func render(state: SessionState) {
         switch state {
         case .idle:
-            overlay.hide()
+            overlay.update(state: .idle)
         case let .recording(text, level):
-            overlay.show(text: text)
-            overlay.update(level: level)
+            overlay.update(state: .recording(text: text, level: level))
         case let .refining(text):
-            overlay.show(text: text)
-            overlay.update(level: 0.12)
+            overlay.update(state: .processing(text: text))
         case let .injecting(text):
-            overlay.show(text: text)
-            overlay.update(level: 0.08)
+            overlay.update(state: .processing(text: text))
         case let .transientMessage(text):
-            overlay.show(text: text)
-            overlay.update(level: 0.05)
+            overlay.update(state: .processing(text: text))
         }
     }
 }

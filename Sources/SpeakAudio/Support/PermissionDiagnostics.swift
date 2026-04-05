@@ -90,14 +90,15 @@ final class PermissionDiagnostics {
         
         // 第二层：Truth Probe (真相同构探针)
         // 即使 AXIsProcessTrusted 返回 true，系统数据库也可能失效
-        // 我们通过尝试读取一个最基础的系统级属性来探测
+        // 我们通过尝试读取系统级的 Role 属性来探测，这比焦点元素更稳定（系统站总是有 Role 的）
         let systemWide = AXUIElementCreateSystemWide()
-        var focusedElement: CFTypeRef?
-        let status = AXUIElementCopyAttributeValue(systemWide, kAXFocusedUIElementAttribute as CFString, &focusedElement)
+        var value: CFTypeRef?
+        let status = AXUIElementCopyAttributeValue(systemWide, kAXRoleAttribute as CFString, &value)
         
         if isTrusted {
-            // 如果 API 宣称授权，但实际调用返回 apiDisabled 或拒绝，则判定为 stale
-            if status == .apiDisabled || status == .failure {
+            // 如果 API 宣称授权，但系统明确返回 apiDisabled，则判定为 stale
+            // 注意：我们不再将 .failure 或 .cannotComplete 视为 stale，因为它们可能是瞬态的内容缺失
+            if status == .apiDisabled {
                 return .stale
             }
             return .granted

@@ -22,32 +22,19 @@ struct OverlayRootView: View {
     var body: some View {
         HStack(spacing: 16) {
             SiriWaveformView(level: model.level)
-                .frame(width: 48, height: 48)
+                .frame(width: 44, height: 44) // 稍微缩小以适应刘海紧凑感
 
             Text(model.text)
-                .font(.system(size: 19, weight: .semibold, design: .rounded))
+                .font(.system(size: 18, weight: .semibold, design: .rounded))
                 .foregroundStyle(.white.opacity(0.96))
                 .lineLimit(1)
                 .truncationMode(.tail)
-                .frame(minWidth: 140, maxWidth: 540, alignment: .leading)
+                .frame(minWidth: 120, maxWidth: 480, alignment: .leading)
                 .animation(.spring(response: 0.35, dampingFraction: 0.8), value: model.text)
         }
-        .padding(.horizontal, 20)
-        .frame(height: 64)
-        .background(
-            ZStack {
-                // 深黑色背景底座
-                Capsule()
-                    .fill(Color.black.opacity(0.88))
-                    .shadow(color: .black.opacity(0.2), radius: 10, y: 4)
-
-                // 底层光晕
-                Circle()
-                    .fill(.blue.opacity(0.12))
-                    .blur(radius: 20)
-                    .scaleEffect(1.2 + model.level * 0.5)
-            }
-        )
+        .padding(.horizontal, 24)
+        .padding(.vertical, 12)
+        .background(Color.clear) // 背景由 DynamicNotchKit 容器提供
     }
 }
 
