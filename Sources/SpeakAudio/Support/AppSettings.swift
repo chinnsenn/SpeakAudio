@@ -8,12 +8,6 @@
 import Foundation
 import Observation
 
-struct LLMConfiguration: Sendable {
-    let baseURL: URL
-    let apiKey: String
-    let model: String
-}
-
 @MainActor
 @Observable
 final class AppSettings {
@@ -22,9 +16,13 @@ final class AppSettings {
     private enum Keys {
         static let language = "selectedLanguage"
         static let llmEnabled = "llmEnabled"
-        static let apiBaseURL = "apiBaseURL"
-        static let apiKey = "apiKey"
-        static let model = "model"
+        static let llmServices = "llmServices"
+        static let selectedServiceID = "selectedLLMServiceID"
+        
+        // Legacy keys for migration
+        static let legacyApiBaseURL = "apiBaseURL"
+        static let legacyApiKey = "apiKey"
+        static let legacyModel = "model"
     }
 
     var selectedLanguage: AppLanguage {
@@ -41,23 +39,18 @@ final class AppSettings {
         }
     }
 
-    var apiBaseURL: String {
+    var llmServices: [LLMServiceInstance] = [] {
         didSet {
-            defaults.set(apiBaseURL, forKey: Keys.apiBaseURL)
+            if let data = try? JSONEncoder().encode(llmServices) {
+                defaults.set(data, forKey: Keys.llmServices)
+            }
             publishChange()
         }
     }
 
-    var apiKey: String {
+    var selectedServiceID: UUID? {
         didSet {
-            defaults.set(apiKey, forKey: Keys.apiKey)
-            publishChange()
-        }
-    }
-
-    var model: String {
-        didSet {
-            defaults.set(model, forKey: Keys.model)
+            defaults.set(selectedServiceID?.uuidString, forKey: Keys.selectedServiceID)
             publishChange()
         }
     }
@@ -69,23 +62,60 @@ final class AppSettings {
         self.defaults = defaults
         self.selectedLanguage = AppLanguage(rawValue: defaults.string(forKey: Keys.language) ?? "") ?? .zhCN
         self.llmEnabled = defaults.object(forKey: Keys.llmEnabled) as? Bool ?? false
-        self.apiBaseURL = defaults.string(forKey: Keys.apiBaseURL) ?? ""
-        self.apiKey = defaults.string(forKey: Keys.apiKey) ?? ""
-        self.model = defaults.string(forKey: Keys.model) ?? ""
+        
+        // Load persistences
+        if let data = defaults.data(forKey: Keys.llmServices),
+           let services = try? JSONDecoder().decode([LLMServiceInstance].self, from: data) {
+            self.llmServices = services
+        } else {
+            self.llmServices = []
+        }
+        
+        if let idString = defaults.string(forKey: Keys.selectedServiceID),
+           let uuid = UUID(uuidString: idString) {
+            self.selectedServiceID = uuid
+        }
+        
+        // 自动执行迁移逻辑
+        migrateLegacyLLMConfig()
     }
 
     var llmConfiguration: LLMConfiguration? {
-        let trimmedURL = apiBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        let trimmedModel = model.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard
-            let url = URL(string: trimmedURL),
-            !trimmedKey.isEmpty,
-            !trimmedModel.isEmpty
-        else {
+        guard let id = selectedServiceID,
+              let instance = llmServices.first(where: { $0.id == id && $0.isEnabled }) else {
+            // Fallback to first enabled if no explicit selection
+            if let firstEnabled = llmServices.first(where: { $0.isEnabled }) {
+                return LLMConfiguration(from: firstEnabled)
+            }
             return nil
         }
-        return LLMConfiguration(baseURL: url, apiKey: trimmedKey, model: trimmedModel)
+        return LLMConfiguration(from: instance)
+    }
+
+    private func migrateLegacyLLMConfig() {
+        let legacyURL = defaults.string(forKey: Keys.legacyApiBaseURL) ?? ""
+        let legacyKey = defaults.string(forKey: Keys.legacyApiKey) ?? ""
+        let legacyModel = defaults.string(forKey: Keys.legacyModel) ?? ""
+        
+        guard !legacyURL.isEmpty || !legacyKey.isEmpty || !legacyModel.isEmpty else { return }
+        
+        // 只有当服务列表为空时才迁移，避免重复生成
+        if llmServices.isEmpty {
+            let defaultService = LLMServiceInstance(
+                name: "默认服务 (已迁移)",
+                type: .openai,
+                baseURL: legacyURL,
+                apiKey: legacyKey,
+                model: legacyModel
+            )
+            self.llmServices = [defaultService]
+            self.selectedServiceID = defaultService.id
+        }
+        
+        // 迁移完成后清理旧字段，避免下次启动再次触发迁移逻辑
+        defaults.removeObject(forKey: Keys.legacyApiBaseURL)
+        defaults.removeObject(forKey: Keys.legacyApiKey)
+        defaults.removeObject(forKey: Keys.legacyModel)
     }
 
     private func publishChange() {

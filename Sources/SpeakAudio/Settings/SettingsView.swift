@@ -133,66 +133,276 @@ private struct RefinementSettingsView: View {
     let onTest: @MainActor () async -> String
     let onSave: @MainActor () -> Void
     
-    private var isConfigured: Bool {
-        settings.llmConfiguration != nil
-    }
-    
     var body: some View {
         ScrollView {
             VStack(spacing: 24) {
-                // LLM Status & Toggle Card
-                HStack(spacing: 16) {
-                    ZStack {
-                        Circle()
-                            .fill(settings.llmEnabled ? (isConfigured ? Color.green.opacity(0.15) : Color.orange.opacity(0.15)) : Color.gray.opacity(0.1))
-                            .frame(width: 44, height: 44)
-                        Image(systemName: settings.llmEnabled ? (isConfigured ? "sparkles" : "exclamationmark.triangle.fill") : "power.circle.fill")
-                            .font(.title2)
-                            .foregroundStyle(settings.llmEnabled ? (isConfigured ? .green : .orange) : .secondary)
-                    }
-                    
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("智能校正服务")
-                            .font(.headline)
-                        Text(settings.llmEnabled ? (isConfigured ? "正在为您的转录提供智能优化。" : "已启用但配置无效，请检查下方端点。") : "已禁用。转录结果将不经 AI 修正直接输出。")
+                RefinementServiceStatusHeader(settings: settings)
+                
+                LLMProviderList(settings: settings, onSave: onSave)
+                
+                if let selectedID = settings.selectedServiceID,
+                   let index = settings.llmServices.firstIndex(where: { $0.id == selectedID }) {
+                    LLMConfigCard(
+                        instance: $settings.llmServices[index],
+                        isTesting: $isTesting,
+                        testResult: $testResult,
+                        onTest: onTest,
+                        onSave: onSave
+                    )
+                    .opacity(settings.llmEnabled ? 1.0 : 0.6)
+                    .disabled(!settings.llmEnabled)
+                } else if !settings.llmServices.isEmpty {
+                    VStack(spacing: 12) {
+                        Image(systemName: "cursorarrow.click.badge.clock")
+                            .font(.largeTitle)
+                            .foregroundStyle(.secondary)
+                        Text("请从上方选择一个活跃的服务")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    
-                    Spacer()
-                    
-                    Toggle("", isOn: $settings.llmEnabled)
-                        .toggleStyle(.switch)
-                        .scaleEffect(0.8)
+                    .padding(.vertical, 40)
                 }
-                .padding(20)
-                .background(
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(Color(NSColor.controlBackgroundColor))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(settings.llmEnabled ? (isConfigured ? Color.green.opacity(0.3) : Color.orange.opacity(0.4)) : Color.clear, lineWidth: 1)
-                )
-
-                LLMConfigCard(
-                    settings: settings,
-                    isTesting: $isTesting,
-                    testResult: $testResult,
-                    onTest: onTest,
-                    onSave: onSave
-                )
-                .opacity(settings.llmEnabled ? 1.0 : 0.6)
-                .disabled(!settings.llmEnabled)
             }
             .padding(32)
         }
     }
 }
 
-private struct LLMConfigCard: View {
+private struct RefinementServiceStatusHeader: View {
     @Bindable var settings: AppSettings
+    
+    private var isConfigured: Bool {
+        settings.llmConfiguration != nil
+    }
+    
+    var body: some View {
+        HStack(spacing: 16) {
+            ZStack {
+                Circle()
+                    .fill(settings.llmEnabled ? (isConfigured ? Color.green.opacity(0.15) : Color.orange.opacity(0.15)) : Color.gray.opacity(0.1))
+                    .frame(width: 44, height: 44)
+                Image(systemName: settings.llmEnabled ? (isConfigured ? "sparkles" : "exclamationmark.triangle.fill") : "power.circle.fill")
+                    .font(.title2)
+                    .foregroundStyle(settings.llmEnabled ? (isConfigured ? .green : .orange) : .secondary)
+            }
+            
+            VStack(alignment: .leading, spacing: 4) {
+                Text("智能校正服务")
+                    .font(.headline)
+                Text(settings.llmEnabled ? (isConfigured ? "正在为您的转录提供智能优化。" : "已启用但未选中有效服务。") : "已禁用。转录结果将直接输出。")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            
+            Spacer()
+            
+            Toggle("", isOn: $settings.llmEnabled)
+                .toggleStyle(.switch)
+                .scaleEffect(0.8)
+        }
+        .padding(20)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color(NSColor.controlBackgroundColor)))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(settings.llmEnabled ? (isConfigured ? Color.green.opacity(0.3) : Color.orange.opacity(0.4)) : Color.clear, lineWidth: 1)
+        )
+    }
+}
+
+private struct LLMProviderList: View {
+    @Bindable var settings: AppSettings
+    let onSave: @MainActor () -> Void
+    @State private var showingAddSheet = false
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("已添加的供应商")
+                    .font(.headline)
+                Spacer()
+                Button {
+                    showingAddSheet = true
+                } label: {
+                    Label("添加", systemImage: "plus.circle.fill")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.accentColor)
+            }
+            
+            if settings.llmServices.isEmpty {
+                Button {
+                    showingAddSheet = true
+                } label: {
+                    HStack {
+                        Spacer()
+                        VStack(spacing: 8) {
+                            Image(systemName: "plus.square.dashed")
+                                .font(.title)
+                            Text("点击添加首个 LLM 供应商")
+                        }
+                        .foregroundStyle(.secondary)
+                        .padding(.vertical, 20)
+                        Spacer()
+                    }
+                    .background(RoundedRectangle(cornerRadius: 12).stroke(style: StrokeStyle(lineWidth: 1, dash: [4])))
+                }
+                .buttonStyle(.plain)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 12) {
+                        ForEach(settings.llmServices) { service in
+                            ProviderCard(
+                                service: service,
+                                isSelected: settings.selectedServiceID == service.id,
+                                onSelect: { settings.selectedServiceID = service.id },
+                                onDelete: { deleteService(service) }
+                            )
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+        }
+        .sheet(isPresented: $showingAddSheet) {
+            AddProviderSheet(settings: settings, onSave: onSave)
+        }
+    }
+    
+    private func deleteService(_ service: LLMServiceInstance) {
+        settings.llmServices.removeAll(where: { $0.id == service.id })
+        if settings.selectedServiceID == service.id {
+            settings.selectedServiceID = settings.llmServices.first?.id
+        }
+        onSave()
+    }
+}
+
+private struct ProviderCard: View {
+    let service: LLMServiceInstance
+    let isSelected: Bool
+    let onSelect: () -> Void
+    let onDelete: () -> Void
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Image(systemName: iconForType(service.type))
+                    .foregroundStyle(isSelected ? .white : Color.accentColor)
+                Spacer()
+                if isSelected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.white)
+                }
+            }
+            
+            Spacer()
+            
+            Text(service.name)
+                .font(.system(size: 13, weight: .bold))
+                .lineLimit(1)
+                .foregroundStyle(isSelected ? .white : .primary)
+            
+            Text(service.model)
+                .font(.system(size: 10, design: .monospaced))
+                .lineLimit(1)
+                .foregroundStyle(isSelected ? .white.opacity(0.8) : .secondary)
+        }
+        .padding(12)
+        .frame(width: 140, height: 100)
+        .background(
+            RoundedRectangle(cornerRadius: 12)
+                .fill(isSelected ? Color.accentColor : Color(NSColor.controlBackgroundColor))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .stroke(isSelected ? Color.clear : Color.primary.opacity(0.1), lineWidth: 1)
+        )
+        .onTapGesture(perform: onSelect)
+        .contextMenu {
+            Button("删除", role: .destructive, action: onDelete)
+        }
+    }
+    
+    private func iconForType(_ type: LLMProviderType) -> String {
+        switch type {
+        case .openai: return "sparkles"
+        case .anthropic: return "leaf.fill"
+        case .localOllama, .localLMStudio: return "desktopcomputer"
+        case .custom: return "terminal.fill"
+        }
+    }
+}
+
+private struct AddProviderSheet: View {
+    @Bindable var settings: AppSettings
+    let onSave: () -> Void
+    @Environment(\.dismiss) var dismiss
+    
+    @State private var name: String = ""
+    @State private var type: LLMProviderType = .openai
+    @State private var baseURL: String = ""
+    @State private var apiKey: String = ""
+    @State private var model: String = ""
+    
+    var body: some View {
+        VStack(spacing: 20) {
+            Text("添加 LLM 供应商")
+                .font(.headline)
+            
+            Form {
+                TextField("名称", text: $name, prompt: Text("例如：我的 DeepSeek"))
+                
+                Picker("类型", selection: $type) {
+                    Text("OpenAI").tag(LLMProviderType.openai)
+                    Text("Anthropic").tag(LLMProviderType.anthropic)
+                    Text("Ollama (本地)").tag(LLMProviderType.localOllama)
+                    Text("LM Studio (本地)").tag(LLMProviderType.localLMStudio)
+                    Text("自定义").tag(LLMProviderType.custom)
+                }
+                .onChange(of: type) { _, newType in
+                    baseURL = newType.defaultBaseURL
+                    if newType == .localOllama { model = "llama3" }
+                    else if newType == .localLMStudio { model = "model-id" }
+                }
+                
+                TextField("Base URL", text: $baseURL)
+                
+                if type != .localOllama && type != .localLMStudio {
+                    SecureField("API Key", text: $apiKey)
+                }
+                
+                TextField("Model ID", text: $model)
+            }
+            .formStyle(.grouped)
+            
+            HStack {
+                Button("取消") { dismiss() }
+                Spacer()
+                Button("添加") {
+                    let newService = LLMServiceInstance(
+                        name: name.isEmpty ? type.rawValue.capitalized : name,
+                        type: type,
+                        baseURL: baseURL,
+                        apiKey: apiKey,
+                        model: model
+                    )
+                    settings.llmServices.append(newService)
+                    settings.selectedServiceID = newService.id
+                    onSave()
+                    dismiss()
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(baseURL.isEmpty || model.isEmpty)
+            }
+        }
+        .padding()
+        .frame(width: 400)
+    }
+}
+
+private struct LLMConfigCard: View {
+    @Binding var instance: LLMServiceInstance
     @Binding var isTesting: Bool
     @Binding var testResult: String?
     let onTest: @MainActor () async -> String
@@ -206,18 +416,17 @@ private struct LLMConfigCard: View {
                     Circle()
                         .fill(Color.accentColor.opacity(0.1))
                         .frame(width: 44, height: 44)
-                    Image(systemName: "cpu")
+                    Image(systemName: "slider.horizontal.3")
                         .font(.title2)
                         .foregroundStyle(Color.accentColor)
                 }
                 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("LLM 端点配置")
+                    Text("配置详情")
                         .font(.headline)
-                    Text("利用 OpenAI 兼容接口对识别文本进行智能校正与平滑处理。")
+                    Text("针对当前选中的供应商及其端点设置。")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
             }
@@ -227,9 +436,12 @@ private struct LLMConfigCard: View {
             
             // Form body
             VStack(spacing: 16) {
-                InputField(title: "Base URL", text: $settings.apiBaseURL, prompt: "https://api.openai.com/v1/", onSave: onSave)
-                SecureInputField(title: "API Key", text: $settings.apiKey, prompt: "sk-proj-...", onSave: onSave)
-                InputField(title: "Model ID", text: $settings.model, prompt: "gpt-4o-mini", onSave: onSave)
+                InputField(title: "Service Name", text: $instance.name, prompt: "Name", onSave: onSave)
+                InputField(title: "Base URL", text: $instance.baseURL, prompt: "https://...", onSave: onSave)
+                if instance.type != .localOllama && instance.type != .localLMStudio {
+                    SecureInputField(title: "API Key", text: $instance.apiKey, prompt: "sk-...", onSave: onSave)
+                }
+                InputField(title: "Model ID", text: $instance.model, prompt: "gpt-4o", onSave: onSave)
             }
             .padding(20)
             
@@ -256,32 +468,23 @@ private struct LLMConfigCard: View {
                     HStack(spacing: 6) {
                         if isTesting {
                             ProgressView().controlSize(.small)
-                            Text("建立握手中...")
+                            Text("握手中...")
                         } else {
                             Image(systemName: "sparkles.rectangle")
-                            Text("测试连接")
+                            Text("测试")
                         }
                     }
-                    .frame(minWidth: 80)
+                    .frame(minWidth: 60)
                 }
-                .disabled(isTesting || settings.apiBaseURL.isEmpty || settings.apiKey.isEmpty)
+                .disabled(isTesting || instance.baseURL.isEmpty)
                 .buttonStyle(.borderedProminent)
-                .tint(isTesting ? .secondary : .accentColor)
                 .controlSize(.large)
-                .animation(.easeInOut(duration: 0.2), value: isTesting)
             }
             .padding(16)
             .background(Color(NSColor.textBackgroundColor).opacity(0.3))
         }
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(Color(NSColor.controlBackgroundColor))
-                .shadow(color: .black.opacity(0.05), radius: 5, y: 2)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(Color.black.opacity(0.05), lineWidth: 1)
-        )
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color(NSColor.controlBackgroundColor)).shadow(color: .black.opacity(0.05), radius: 5, y: 2))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.black.opacity(0.05), lineWidth: 1))
     }
 }
 
@@ -374,4 +577,3 @@ private struct PermissionStatusCard: View {
         .animation(.spring(response: 0.4, dampingFraction: 0.8), value: isGranted)
     }
 }
-
