@@ -105,29 +105,6 @@ private struct GeneralSettingsView: View {
                     onRequestPermissions: onRequestPermissions
                 )
                 
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("外观")
-                        .font(.headline)
-                    
-                    Picker("外观模式", selection: $settings.theme) {
-                        ForEach(AppTheme.allCases) { theme in
-                            Label(theme.rawValue, systemImage: theme.icon)
-                                .tag(theme)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    
-                    Text("选择 SpeakAudio 的视觉风格。日间模式将以白色显示悬浮窗，夜间模式则为黑色。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .padding(20)
-                .background(
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(Color(NSColor.controlBackgroundColor).opacity(0.3))
-                )
-                
                 VStack(alignment: .leading, spacing: 12) {
                     Text("关于系统集成")
                         .font(.headline)

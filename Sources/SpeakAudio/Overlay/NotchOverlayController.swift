@@ -35,17 +35,6 @@ final class NotchOverlayController {
 
     init(settings: AppSettings) {
         self.settings = settings
-        updateAppearance()
-        
-        NotificationCenter.default.addObserver(
-            forName: AppSettings.didChangeNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.updateAppearance()
-            }
-        }
     }
     
     private func updateAppearance() {

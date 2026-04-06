@@ -1,38 +1,22 @@
-/**
- * [INPUT]: 依赖 Foundation 的 UserDefaults，依赖 AppLanguage 的语言定义
- * [OUTPUT]: 对外提供 AppSettings 配置对象与 LLM 配置快照
- * [POS]: Support 的持久化配置中心，被 AppModel、菜单与设置窗口共享
- * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
- */
+ /**
+  * [INPUT]: 依赖 Foundation 的 UserDefaults，依赖 AppLanguage 的语言定义
+  * [OUTPUT]: 对外提供 AppSettings 配置对象与 LLM 配置快照
+  * [POS]: Support 的持久化配置中心，被 AppModel、菜单与设置窗口共享
+  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+  */
 
-import Foundation
-import Observation
-import SwiftUI
+ import Foundation
+ import Observation
+ import SwiftUI
 
-enum AppTheme: String, CaseIterable, Identifiable {
-    case system = "跟随系统"
-    case light = "日间模式"
-    case dark = "夜间模式"
-    
-    var id: String { rawValue }
-    
-    var icon: String {
-        switch self {
-        case .system: return "sidebar.left"
-        case .light: return "sun.max.fill"
-        case .dark: return "moon.fill"
-        }
-    }
-}
+ @MainActor
+ @Observable
+ final class AppSettings {
 
-@MainActor
-@Observable
-final class AppSettings {
     static let didChangeNotification = Notification.Name("SpeakAudio.AppSettingsDidChange")
 
     private enum Keys {
         static let language = "selectedLanguage"
-        static let theme = "appTheme"
         static let llmEnabled = "llmEnabled"
         static let llmServices = "llmServices"
         static let selectedServiceID = "selectedLLMServiceID"
@@ -50,12 +34,6 @@ final class AppSettings {
         }
     }
 
-    var theme: AppTheme {
-        didSet {
-            defaults.set(theme.rawValue, forKey: Keys.theme)
-            publishChange()
-        }
-    }
 
     var llmEnabled: Bool {
         didSet {
@@ -86,7 +64,6 @@ final class AppSettings {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         self.selectedLanguage = AppLanguage(rawValue: defaults.string(forKey: Keys.language) ?? "") ?? .zhCN
-        self.theme = AppTheme(rawValue: defaults.string(forKey: Keys.theme) ?? "") ?? .system
         self.llmEnabled = defaults.object(forKey: Keys.llmEnabled) as? Bool ?? false
         
         // Load persistences
