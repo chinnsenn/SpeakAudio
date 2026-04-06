@@ -1,8 +1,8 @@
 /**
- * [INPUT]: 依赖 DynamicNotchKit 实现刘海交互，依赖 OverlayViewModel 驱动内容
- * [OUTPUT]: 对外提供 NotchOverlayController，接管刘海展开/收起逻辑
- * [POS]: Overlay 模块的新一代核心控制器，替代原有的 OverlayPanelController
- * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ * [INPUT]: 依赖 DynamicNotchKit 实现刘海交互，依赖 OverlayViewModel 驱动状态
+ * [OUTPUT]: 对外提供 NotchOverlayController，接管灵动岛弹出/收回
+ * [POS]: Overlay 模块的核心控制器，协同 OverlayView 实现自适应高度的灵动感
+ * [PROTOCOL]: 变更时更新此头部，通过 Notch 状态同步更新 OverlayView
  */
 
 import SwiftUI
@@ -27,7 +27,7 @@ final class NotchOverlayController {
     /// 需要明确指出泛型以满足初始化要求
     @MainActor
     private lazy var notch: DynamicNotch<OverlayRootView, EmptyView, EmptyView> = {
-        DynamicNotch(hoverBehavior: .all) { [weak self] in
+        DynamicNotch(hoverBehavior: .all, style: .notch) { [weak self] in
             guard let self else { return OverlayRootView(model: OverlayViewModel()) }
             return OverlayRootView(model: self.viewModel)
         }
@@ -49,10 +49,7 @@ final class NotchOverlayController {
     }
     
     private func updateAppearance() {
-        viewModel.theme = settings.theme
-        // 注意：DynamicNotchKit 的背景在 NotchView 中硬编码为 .black，
-        // 且未暴露修改接口。目前的「日间模式」将通过 OverlayRootView 内部的
-        // 背景覆盖或文字对比度调整来实现。
+        // Overlay 已经统一为深色流光模式，不再需要动态同步设置中的主题
     }
     
     /// 更新状态并驱动刘海动画
@@ -64,6 +61,7 @@ final class NotchOverlayController {
             viewModel.level = level
             
             Task {
+                // 使用更灵动的弹性动画展开
                 await notch.expand(on: .target ?? .screens[0])
             }
             
