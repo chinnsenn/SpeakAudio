@@ -14,10 +14,32 @@ import SwiftUI
 final class OverlayViewModel {
     var text = "准备听写…"
     var level: CGFloat = 0.05
+    var theme: AppTheme = .dark
+    
+    func textColor(for scheme: ColorScheme) -> Color {
+        if theme == .light || (theme == .system && scheme == .light) {
+            return .black.opacity(0.85)
+        } else {
+            return .white.opacity(0.96)
+        }
+    }
+    
+    func backgroundColor(for scheme: ColorScheme) -> Color {
+        if theme == .light || (theme == .system && scheme == .light) {
+            return .white
+        } else {
+            return .clear // 默认透出刘海容器的黑色
+        }
+    }
+    
+    func shouldShowLightBackground(for scheme: ColorScheme) -> Bool {
+        return theme == .light || (theme == .system && scheme == .light)
+    }
 }
 
 struct OverlayRootView: View {
     @Bindable var model: OverlayViewModel
+    @Environment(\.colorScheme) var colorScheme
 
     var body: some View {
         HStack(spacing: 16) {
@@ -26,7 +48,7 @@ struct OverlayRootView: View {
 
             Text(model.text)
                 .font(.system(size: 18, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white.opacity(0.96))
+                .foregroundStyle(model.textColor(for: colorScheme))
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .frame(minWidth: 120, maxWidth: 480, alignment: .leading)
@@ -34,7 +56,13 @@ struct OverlayRootView: View {
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 12)
-        .background(Color.clear) // 背景由 DynamicNotchKit 容器提供
+        .background {
+            if model.shouldShowLightBackground(for: colorScheme) {
+                Rectangle()
+                    .fill(model.backgroundColor(for: colorScheme))
+                    .padding(-50) // 必须覆盖底层的硬编码黑色
+            }
+        }
     }
 }
 

@@ -24,7 +24,7 @@ final class AppModel {
 
     private let speechService = SpeechRecognitionService()
     private let fnMonitor = FnKeyMonitor()
-    private let overlay = NotchOverlayController()
+    private let overlay: NotchOverlayController
     private let injector = TextInjector()
     private let llm = LLMRefinementService()
 
@@ -33,6 +33,7 @@ final class AppModel {
     init(settings: AppSettings, diagnostics: PermissionDiagnostics) {
         self.settings = settings
         self.diagnostics = diagnostics
+        self.overlay = NotchOverlayController(settings: settings)
         fnMonitor.onPressChanged = { [weak self] isDown in
             Task { @MainActor [weak self] in
                 if isDown {

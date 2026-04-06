@@ -7,6 +7,23 @@
 
 import Foundation
 import Observation
+import SwiftUI
+
+enum AppTheme: String, CaseIterable, Identifiable {
+    case system = "跟随系统"
+    case light = "日间模式"
+    case dark = "夜间模式"
+    
+    var id: String { rawValue }
+    
+    var icon: String {
+        switch self {
+        case .system: return "sidebar.left"
+        case .light: return "sun.max.fill"
+        case .dark: return "moon.fill"
+        }
+    }
+}
 
 @MainActor
 @Observable
@@ -15,6 +32,7 @@ final class AppSettings {
 
     private enum Keys {
         static let language = "selectedLanguage"
+        static let theme = "appTheme"
         static let llmEnabled = "llmEnabled"
         static let llmServices = "llmServices"
         static let selectedServiceID = "selectedLLMServiceID"
@@ -28,6 +46,13 @@ final class AppSettings {
     var selectedLanguage: AppLanguage {
         didSet {
             defaults.set(selectedLanguage.rawValue, forKey: Keys.language)
+            publishChange()
+        }
+    }
+
+    var theme: AppTheme {
+        didSet {
+            defaults.set(theme.rawValue, forKey: Keys.theme)
             publishChange()
         }
     }
@@ -61,6 +86,7 @@ final class AppSettings {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         self.selectedLanguage = AppLanguage(rawValue: defaults.string(forKey: Keys.language) ?? "") ?? .zhCN
+        self.theme = AppTheme(rawValue: defaults.string(forKey: Keys.theme) ?? "") ?? .system
         self.llmEnabled = defaults.object(forKey: Keys.llmEnabled) as? Bool ?? false
         
         // Load persistences
