@@ -19,6 +19,13 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .refinement: return "sparkles"
         }
     }
+    
+    var color: Color {
+        switch self {
+        case .general: return .gray
+        case .refinement: return .purple
+        }
+    }
 }
 
 struct SettingsView: View {
@@ -33,53 +40,41 @@ struct SettingsView: View {
     @State private var testResult: String?
 
     var body: some View {
-        VStack(spacing: 0) {
-            // Custom Navigation Header
-            HStack(spacing: 20) {
-                ForEach(SettingsTab.allCases) { tab in
-                    Button {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                            selectedTab = tab
-                        }
-                    } label: {
-                        VStack(spacing: 6) {
-                            HStack(spacing: 8) {
-                                Image(systemName: tab.icon)
-                                    .font(.system(size: 14, weight: .medium))
+        NavigationSplitView {
+            // Sidebar
+            List(selection: $selectedTab) {
+                Section {
+                    ForEach(SettingsTab.allCases) { tab in
+                        NavigationLink(value: tab) {
+                            HStack(spacing: 12) {
+                                ZStack {
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .fill(tab.color.gradient)
+                                        .frame(width: 28, height: 28)
+                                    Image(systemName: tab.icon)
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                }
                                 Text(tab.rawValue)
-                                    .font(.system(size: 13, weight: .medium))
+                                    .font(.system(size: 13))
                             }
-                            .foregroundStyle(selectedTab == tab ? Color.accentColor : .secondary)
-                            
-                            // Indicator
-                            RoundedRectangle(cornerRadius: 1)
-                                .fill(selectedTab == tab ? Color.accentColor : Color.clear)
-                                .frame(height: 2)
-                                .padding(.horizontal, 4)
+                            .padding(.vertical, 4)
                         }
                     }
-                    .buttonStyle(.plain)
                 }
-                Spacer()
             }
-            .padding(.top, 44) // Offset for traffic lights
-            .padding(.horizontal, 32)
-            .padding(.bottom, 8)
-            .background(Color(NSColor.windowBackgroundColor))
-            
-            Divider()
-            
+            .listStyle(.sidebar)
+            .navigationSplitViewColumnWidth(min: 160, ideal: 200, max: 240)
+        } detail: {
             // Content
-            ZStack {
-                Color(NSColor.windowBackgroundColor).ignoresSafeArea()
-                
-                if selectedTab == .general {
+            Group {
+                switch selectedTab {
+                case .general:
                     GeneralSettingsView(
                         diagnostics: diagnostics,
                         onRequestPermissions: onRequestPermissions
                     )
-                    .transition(.asymmetric(insertion: .move(edge: .leading).combined(with: .opacity), removal: .move(edge: .trailing).combined(with: .opacity)))
-                } else {
+                case .refinement:
                     RefinementSettingsView(
                         settings: settings,
                         isTesting: $isTesting,
@@ -87,11 +82,12 @@ struct SettingsView: View {
                         onTest: onTest,
                         onSave: onSave
                     )
-                    .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .move(edge: .leading).combined(with: .opacity)))
                 }
             }
+            .navigationTitle(selectedTab.rawValue)
+            .background(Color(NSColor.textBackgroundColor))
         }
-        .frame(width: 520, height: 480) 
+        .frame(minWidth: 700, minHeight: 500)
     }
 }
 
@@ -118,10 +114,10 @@ private struct GeneralSettingsView: View {
                 .padding(20)
                 .background(
                     RoundedRectangle(cornerRadius: 12)
-                        .fill(Color(NSColor.controlBackgroundColor).opacity(0.5))
+                        .fill(Color(NSColor.controlBackgroundColor).opacity(0.3))
                 )
             }
-            .padding(32)
+            .padding(40)
         }
     }
 }
@@ -135,7 +131,7 @@ private struct RefinementSettingsView: View {
     
     var body: some View {
         ScrollView {
-            VStack(spacing: 24) {
+            VStack(spacing: 32) {
                 RefinementServiceStatusHeader(settings: settings)
                 
                 LLMProviderList(settings: settings, onSave: onSave)
@@ -156,14 +152,14 @@ private struct RefinementSettingsView: View {
                         Image(systemName: "cursorarrow.click.badge.clock")
                             .font(.largeTitle)
                             .foregroundStyle(.secondary)
-                        Text("请从上方选择一个活跃的服务")
+                        Text("请从侧边列表选择一个活跃的服务")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 40)
                 }
             }
-            .padding(32)
+            .padding(40)
         }
     }
 }
