@@ -20,6 +20,7 @@
         static let llmEnabled = "llmEnabled"
         static let llmServices = "llmServices"
         static let selectedServiceID = "selectedLLMServiceID"
+        static let hotkey = "globalHotkey"
         
         // Legacy keys for migration
         static let legacyApiBaseURL = "apiBaseURL"
@@ -58,6 +59,15 @@
         }
     }
 
+    var hotkey: Hotkey {
+        didSet {
+            if let data = try? JSONEncoder().encode(hotkey) {
+                defaults.set(data, forKey: Keys.hotkey)
+            }
+            publishChange()
+        }
+    }
+
     private let defaults: UserDefaults
     var onDidChange: (@MainActor () -> Void)?
 
@@ -77,6 +87,13 @@
         if let idString = defaults.string(forKey: Keys.selectedServiceID),
            let uuid = UUID(uuidString: idString) {
             self.selectedServiceID = uuid
+        }
+
+        if let data = defaults.data(forKey: Keys.hotkey),
+           let key = try? JSONDecoder().decode(Hotkey.self, from: data) {
+            self.hotkey = key
+        } else {
+            self.hotkey = .default
         }
         
         // 自动执行迁移逻辑

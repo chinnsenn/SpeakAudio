@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 AVFoundation 的音频输入与 Speech 的流式识别
  * [OUTPUT]: 对外提供 SpeechRecognitionService，输出实时文本与平滑 RMS 电平
- * [POS]: Audio 模块的核心引擎，被 AppModel 调度，遵循“瞬时快照”重构原则
+ * [POS]: Audio 模块的核心引擎，被 AppModel 调度，增加 AVAudioSession 隔离配置
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -16,7 +16,6 @@ final class SpeechRecognitionService: @unchecked Sendable {
         case audioPermissionDenied
         case speechPermissionDenied
     }
-
     private let audioEngine = AVAudioEngine()
     private let lock = OSAllocatedUnfairLock(initialState: ServiceState())
 
@@ -55,20 +54,33 @@ final class SpeechRecognitionService: @unchecked Sendable {
 
         stop()
 
+        let inputNode = audioEngine.inputNode
+        // [NEW]: 开启 macOS 的硬件级回声消除与环境降噪
+        // 通过 Voice Processing 引导系统识别音频，从而过滤扬声器回馈。
+        try inputNode.setVoiceProcessingEnabled(true)
+
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         request.addsPunctuation = true
 
-        let inputNode = audioEngine.inputNode
         let format = inputNode.outputFormat(forBus: 0)
         inputNode.removeTap(onBus: 0)
         inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
             guard let self else { return }
-            request.append(buffer)
-            let level = self.lock.withLock { state in
-                state.session?.pushLevel(from: buffer) ?? 0.05
+            
+            let currentLevel = self.lock.withLock { state -> CGFloat in
+                guard let session = state.session else { return 0.05 }
+                
+                // [NEW]: 250ms "点火延迟" (Ignition Lag)
+                // 等待硬件回声消除模型建立（AEC Convergence），期间的音频不喂给识别引擎。
+                let elapsed = Date().timeIntervalSince(session.startTime)
+                if elapsed > 0.25 {
+                    request.append(buffer)
+                }
+                
+                return session.pushLevel(from: buffer)
             }
-            onLevel(level)
+            onLevel(currentLevel)
         }
 
         audioEngine.prepare()
@@ -152,6 +164,7 @@ private struct ServiceState {
 private final class RecognitionSession {
     let request: SFSpeechAudioBufferRecognitionRequest
     let task: SFSpeechRecognitionTask
+    let startTime = Date()
     private(set) var currentText = ""
     private var level: CGFloat = 0
 

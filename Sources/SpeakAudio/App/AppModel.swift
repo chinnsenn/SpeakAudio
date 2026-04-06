@@ -22,7 +22,7 @@ final class AppModel {
     private let diagnostics: PermissionDiagnostics
 
     private let speechService = SpeechRecognitionService()
-    private let fnMonitor = FnKeyMonitor()
+    private let hotkeyMonitor = HotkeyMonitor()
     private let overlay: NotchOverlayController
     private let injector = TextInjector()
     private let llm = LLMRefinementService()
@@ -34,7 +34,8 @@ final class AppModel {
         self.diagnostics = diagnostics
         self.overlay = NotchOverlayController(settings: settings)
         
-        fnMonitor.onPressChanged = { [weak self] isDown in
+        hotkeyMonitor.update(hotkey: settings.hotkey)
+        hotkeyMonitor.onPressChanged = { [weak self] isDown in
             Task { @MainActor [weak self] in
                 if isDown {
                     await self?.handlePressDown()
@@ -43,21 +44,32 @@ final class AppModel {
                 }
             }
         }
+
+        // 订阅设置变更，确保热键即时同步
+        settings.onDidChange = { [weak self] in
+            guard let self else { return }
+            self.hotkeyMonitor.update(hotkey: self.settings.hotkey)
+        }
     }
 
     func start() {
         do {
-            try fnMonitor.start()
-        } catch let error as FnKeyMonitor.StartError {
+            try hotkeyMonitor.start()
+        } catch let error as HotkeyMonitor.StartError {
             let message = diagnostics.items.first(where: { $0.id == "accessibility" })?.state == .stale 
                 ? "辅助功能权限失效，请在设置中重置"
-                : (error.errorDescription ?? "Fn 全局监听启动失败")
+                : (error.errorDescription ?? "全局热键监听启动失败")
             showTransientMessage(message)
             hideOverlaySoon()
         } catch {
-            showTransientMessage("Fn 全局监听启动失败")
+            showTransientMessage("全局热键监听启动失败")
             hideOverlaySoon()
         }
+    }
+
+    func updateHotkey(_ hotkey: Hotkey) {
+        settings.hotkey = hotkey
+        hotkeyMonitor.update(hotkey: hotkey)
     }
 
     func select(language: AppLanguage) {

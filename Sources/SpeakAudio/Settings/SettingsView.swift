@@ -105,18 +105,28 @@ private struct GeneralSettingsView: View {
                     onRequestPermissions: onRequestPermissions
                 )
                 
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("关于系统集成")
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("系统集成与唤起")
                         .font(.headline)
-                    Text("SpeakAudio 需要监听全系统的 Fn 按键事件并将转录文字直接注入到当前焦点。这需要「辅助功能」和「语音识别」等核心权限。")
+                    
+                    Text("SpeakAudio 需要监听全系统按键并将转录文字直接注入到当前焦点。这需要「辅助功能」权限的支持。")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .lineSpacing(4)
+                    
+                    Divider()
+                        .padding(.vertical, 4)
+                    
+                    HotkeyRecorderView(hotkey: $settings.hotkey)
                 }
-                .padding(20)
+                .padding(24)
                 .background(
                     RoundedRectangle(cornerRadius: 12)
                         .fill(Color(NSColor.controlBackgroundColor).opacity(0.3))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12)
+                        .stroke(Color.primary.opacity(0.05), lineWidth: 1)
                 )
             }
             .padding(40)
