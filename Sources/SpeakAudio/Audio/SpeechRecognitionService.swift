@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 AVFoundation 的音频输入与 Speech 的流式识别
  * [OUTPUT]: 对外提供 SpeechRecognitionService，输出实时文本与平滑 RMS 电平
- * [POS]: Audio 模块的核心引擎，被 AppModel 调度驱动整个语音输入链路
+ * [POS]: Audio 模块的核心引擎，被 AppModel 调度，遵循“瞬时快照”重构原则
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -21,7 +21,7 @@ final class SpeechRecognitionService: @unchecked Sendable {
     private let lock = OSAllocatedUnfairLock(initialState: ServiceState())
 
     deinit {
-        stopCurrentTask()
+        stop()
     }
 
     func requestPermissions() async -> Bool {
@@ -53,7 +53,7 @@ final class SpeechRecognitionService: @unchecked Sendable {
             throw SpeechError.recognizerUnavailable
         }
 
-        stopCurrentTask()
+        stop()
 
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
@@ -76,23 +76,12 @@ final class SpeechRecognitionService: @unchecked Sendable {
 
         let recognitionTask = recognizer.recognitionTask(with: request) { [weak self] result, error in
             guard let self else { return }
-
             if let result {
                 let text = result.bestTranscription.formattedString
-                let finishedText = self.lock.withLock { state in
-                    state.session?.recordPartialText(text, isFinal: result.isFinal)
+                self.lock.withLock { state in
+                    state.session?.updateText(text)
                 }
                 onText(text)
-                if let finishedText {
-                    self.resumeSession(with: finishedText)
-                }
-            }
-
-            if error != nil {
-                let fallback = self.lock.withLock { state in
-                    state.session?.consumePartialText() ?? ""
-                }
-                self.resumeSession(with: fallback)
             }
         }
 
@@ -101,77 +90,29 @@ final class SpeechRecognitionService: @unchecked Sendable {
         }
     }
 
-    func stop() async -> String {
-        let snapshot = lock.withLock { state in
-            SessionSnapshot(
-                request: state.session?.request,
-                partialText: state.session?.partialText ?? ""
-            )
-        }
-
-        snapshot.request?.endAudio()
-        finishAudioGraph()
-
-        let finalized = await withTaskGroup(of: String.self) { group in
-            group.addTask { [weak self] in
-                await withCheckedContinuation { continuation in
-                    guard let self else {
-                        continuation.resume(returning: snapshot.partialText)
-                        return
-                    }
-                    self.lock.withLock { state in
-                        guard let session = state.session else {
-                            continuation.resume(returning: snapshot.partialText)
-                            return
-                        }
-                        session.finalContinuation = continuation
-                    }
-                }
-            }
-            group.addTask {
-                try? await Task.sleep(for: .milliseconds(900))
-                return snapshot.partialText
-            }
-
-            let result = await group.next() ?? snapshot.partialText
-            group.cancelAll()
-            return result
-        }
-
-        stopCurrentTask()
-        return finalized
-    }
-
-    private func stopCurrentTask() {
+    /// [REFACTORED]: 瞬时停止并返回快照，不再等待闭包回调
+    @discardableResult
+    func stop() -> String {
         let session = lock.withLock { state -> RecognitionSession? in
             defer { state.session = nil }
             return state.session
         }
 
-        session?.task.cancel()
-        if let text = session?.consumePartialText() {
-            session?.finalContinuation?.resume(returning: text)
-            session?.finalContinuation = nil
-        }
-        finishAudioGraph()
-    }
+        guard let session else { return "" }
 
-    private func finishAudioGraph() {
+        // 1. 立即获取当前文字快照
+        let finalText = session.currentText
+
+        // 2. 暴力切断引擎与任务
+        session.request.endAudio()
+        session.task.cancel()
+        
         if audioEngine.isRunning {
             audioEngine.stop()
         }
         audioEngine.inputNode.removeTap(onBus: 0)
-    }
 
-    private func resumeSession(with text: String) {
-        let session = lock.withLock { state -> RecognitionSession? in
-            defer { state.session = nil }
-            return state.session
-        }
-        session?.finalContinuation?.resume(returning: text)
-        session?.finalContinuation = nil
-        session?.task.cancel()
-        finishAudioGraph()
+        return finalText
     }
 
     private func permissionsGranted() -> Bool {
@@ -208,35 +149,24 @@ private struct ServiceState {
     var session: RecognitionSession?
 }
 
-private struct SessionSnapshot {
-    let request: SFSpeechAudioBufferRecognitionRequest?
-    let partialText: String
-}
-
 private final class RecognitionSession {
     let request: SFSpeechAudioBufferRecognitionRequest
     let task: SFSpeechRecognitionTask
-    var partialText = ""
-    var level: CGFloat = 0
-    var finalContinuation: CheckedContinuation<String, Never>?
+    private(set) var currentText = ""
+    private var level: CGFloat = 0
 
     init(request: SFSpeechAudioBufferRecognitionRequest, task: SFSpeechRecognitionTask) {
         self.request = request
         self.task = task
     }
 
+    func updateText(_ text: String) {
+        currentText = text
+    }
+
     func pushLevel(from buffer: AVAudioPCMBuffer) -> CGFloat {
         let next = SpeechRecognitionService.makeSmoothedLevel(from: buffer, previous: level)
         level = next
         return next
-    }
-
-    func recordPartialText(_ text: String, isFinal: Bool) -> String? {
-        partialText = text
-        return isFinal ? text : nil
-    }
-
-    func consumePartialText() -> String {
-        partialText
     }
 }

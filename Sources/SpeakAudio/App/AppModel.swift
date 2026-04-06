@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖设置、热键、转录、悬浮窗、LLM 与注入服务
  * [OUTPUT]: 对外提供 AppModel，驱动从 Fn 按住到文字注入的完整状态机
- * [POS]: App 模块的单一真相源，兄弟文件都围绕它装配或呈现
+ * [POS]: App 模块的单一真相源，遵循“线性原子会话”重构原则
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
@@ -14,8 +14,7 @@ final class AppModel {
     private enum SessionState: Equatable {
         case idle
         case recording(text: String, level: CGFloat)
-        case refining(text: String)
-        case injecting(text: String)
+        case processing(text: String)
         case transientMessage(text: String)
     }
 
@@ -34,12 +33,13 @@ final class AppModel {
         self.settings = settings
         self.diagnostics = diagnostics
         self.overlay = NotchOverlayController(settings: settings)
+        
         fnMonitor.onPressChanged = { [weak self] isDown in
             Task { @MainActor [weak self] in
                 if isDown {
-                    await self?.beginCapture()
+                    await self?.handlePressDown()
                 } else {
-                    await self?.endCapture()
+                    await self?.handlePressUp()
                 }
             }
         }
@@ -72,15 +72,15 @@ final class AppModel {
         guard let configuration = settings.llmConfiguration else {
             throw NSError(domain: "LLMError", code: 1, userInfo: [NSLocalizedDescriptionKey: "配置凭据缺失"])
         }
-
-        // 发送极简探针，仅为了打通 TCP/TLS 及 API 认证链路
         let _ = try await llm.refine(text: "Hello", configuration: configuration)
         return "端点握手成功"
     }
 
-    private func beginCapture() async {
-        guard case .idle = sessionState else { return }
+    // ─── Session Lifecycle ─────────────────────────────────────────────
 
+    private func handlePressDown() async {
+        guard case .idle = sessionState else { return }
+        
         transition(to: .recording(text: "准备听写…", level: 0.05))
 
         do {
@@ -109,38 +109,35 @@ final class AppModel {
         }
     }
 
-    private func hideOverlaySoon() {
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(1.6))
-            if case .transientMessage = self.sessionState {
-                self.transition(to: .idle)
-            }
-        }
-    }
-
-    private func endCapture() async {
+    private func handlePressUp() async {
+        // [GUARD]: 必须处于录音状态才能结束
         guard case .recording = sessionState else { return }
 
-        let transcript = await speechService.stop().trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !transcript.isEmpty else {
+        // 1. [ATOMIC]: 立即切断音频，拿到瞬时快照
+        let rawText = speechService.stop().trimmingCharacters(in: .whitespacesAndNewlines)
+        
+        guard !rawText.isEmpty else {
             transition(to: .idle)
             return
         }
 
-        var finalText = transcript
+        // 2. [STATE]: 进入处理模式，防止后续任何输入干扰
+        transition(to: .processing(text: "正在精准修正…"))
+
+        var finalText = rawText
         if settings.llmEnabled, let configuration = settings.llmConfiguration {
-            transition(to: .refining(text: "正在谨慎校正识别结果…"))
             do {
-                finalText = try await llm.refine(text: transcript, configuration: configuration)
+                finalText = try await llm.refine(text: rawText, configuration: configuration)
             } catch {
-                finalText = transcript
+                finalText = rawText // LLM 宕机回退到原始文本
             }
         }
 
-        transition(to: .injecting(text: "正在插入：\(finalText)"))
+        // 3. [INJECT]: 最终注入
+        transition(to: .processing(text: "正在插入：\(finalText)"))
         do {
             try await injector.inject(text: finalText)
-            try? await Task.sleep(for: .milliseconds(120))
+            try? await Task.sleep(for: .milliseconds(150))
             transition(to: .idle)
         } catch let error as TextInjector.InjectionError {
             let message = (error == .accessibilityDenied && diagnostics.items.first(where: { $0.id == "accessibility" })?.state == .stale)
@@ -153,6 +150,8 @@ final class AppModel {
             hideOverlaySoon()
         }
     }
+
+    // ─── State Management ─────────────────────────────────────────────
 
     private func updateRecordingLevel(_ level: CGFloat) {
         guard case let .recording(text, _) = sessionState else { return }
@@ -169,6 +168,15 @@ final class AppModel {
         transition(to: .transientMessage(text: text))
     }
 
+    private func hideOverlaySoon() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2.0))
+            if case .transientMessage = sessionState {
+                transition(to: .idle)
+            }
+        }
+    }
+
     private func transition(to newState: SessionState) {
         sessionState = newState
         render(state: newState)
@@ -180,9 +188,7 @@ final class AppModel {
             overlay.update(state: .idle)
         case let .recording(text, level):
             overlay.update(state: .recording(text: text, level: level))
-        case let .refining(text):
-            overlay.update(state: .processing(text: text))
-        case let .injecting(text):
+        case let .processing(text):
             overlay.update(state: .processing(text: text))
         case let .transientMessage(text):
             overlay.update(state: .processing(text: text))
