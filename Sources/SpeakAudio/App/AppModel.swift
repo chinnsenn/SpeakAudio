@@ -32,7 +32,7 @@ final class AppModel {
     init(settings: AppSettings, diagnostics: PermissionDiagnostics) {
         self.settings = settings
         self.diagnostics = diagnostics
-        self.overlay = NotchOverlayController(settings: settings)
+        self.overlay = NotchOverlayController()
         
         hotkeyMonitor.update(hotkey: settings.hotkey)
         hotkeyMonitor.onPressChanged = { [weak self] isDown in
