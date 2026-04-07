@@ -89,56 +89,49 @@ final class HotkeyMonitor: @unchecked Sendable {
     }
 
     private func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
-        let keycode = Int(event.getIntegerValueField(.keyboardEventKeycode))
-        let flags = event.flags
+        let keycode = event.getIntegerValueField(.keyboardEventKeycode)
+        let eventFlags = event.flags
+        let currentModifiers = flagsToModifiers(eventFlags)
         
-        let matched: Bool
-        let isDown: Bool
+        // [UNIFIED MATCH]: 检查当前按键与修饰位是否与设定的热键一致
+        let keyMatched = (Int(keycode) == hotkey.keyCode)
+        let modifiersMatched = (currentModifiers == hotkey.modifierFlags)
         
-        if hotkey.isFnOnly {
-            // 特殊处理 Fn: 它只在 flagsChanged 中出现，且没有独立的 keyDown/Up
-            matched = (keycode == kVK_Function)
-            isDown = flags.contains(.maskSecondaryFn)
-        } else {
-            // 处理常规组合键
-            matched = (keycode == hotkey.keyCode)
-            // 检查修饰键是否完全匹配
-            let eventModifiers = flagsToModifiers(flags)
-            let modifiersMatch = (eventModifiers == hotkey.modifierFlags)
-            
-            if matched && modifiersMatch {
-                isDown = (type == .keyDown)
-            } else {
-                // 如果当前正在按住，但松开了修饰键，也视为抬起
-                if isPressed && type == .flagsChanged && !modifiersMatch {
-                    updateState(isDown: false)
-                }
-                return Unmanaged.passUnretained(event)
+        if keyMatched && modifiersMatched {
+            // [ATOMIC STATE]: 根据事件类型判定按下/抬起状态
+            // 1. 如果是常规 KeyDown/KeyUp
+            // 2. 如果是 Fn (flagsChanged)，根据当前 flags 位判定
+            let isDown = (type == .keyDown) || (type == .flagsChanged && currentModifiers.contains(hotkey.modifierFlags))
+            updateState(isDown: isDown)
+        } else if isPressed {
+            // [SAFETY RELAX]: 如果当前处于按住状态，但按键或修饰键之一失效，视为抬起
+            if !modifiersMatched || (type == .keyUp && keyMatched) {
+                updateState(isDown: false)
             }
         }
 
-        if matched {
-            updateState(isDown: isDown)
-            // 如果成功匹配并处理，拦截事件防止透传到系统其他应用
-            return nil
-        }
-
+        // [ZERO INTERCEPTION]: 始终透传，保证 EventTap 稳定
         return Unmanaged.passUnretained(event)
     }
 
     private func updateState(isDown: Bool) {
         if isDown != isPressed {
             isPressed = isDown
+            print("[DEBUG] HotkeyMonitor: State -> \(isDown ? "DOWN" : "UP") | Key: \(hotkey.displayString)")
             onPressChanged?(isDown)
         }
     }
 
     private func flagsToModifiers(_ flags: CGEventFlags) -> NSEvent.ModifierFlags {
         var modifiers = NSEvent.ModifierFlags()
-        if flags.contains(.maskCommand) { modifiers.insert(NSEvent.ModifierFlags.command) }
-        if flags.contains(.maskShift) { modifiers.insert(NSEvent.ModifierFlags.shift) }
-        if flags.contains(.maskAlternate) { modifiers.insert(NSEvent.ModifierFlags.option) }
-        if flags.contains(.maskControl) { modifiers.insert(NSEvent.ModifierFlags.control) }
+        if flags.contains(.maskCommand) { modifiers.insert(.command) }
+        if flags.contains(.maskShift) { modifiers.insert(.shift) }
+        if flags.contains(.maskAlternate) { modifiers.insert(.option) }
+        if flags.contains(.maskControl) { modifiers.insert(.control) }
+        // Fn/Globe 统一映射到 .function
+        if flags.contains(.maskSecondaryFn) || flags.contains(CGEventFlags(rawValue: UInt64(NSEvent.ModifierFlags.function.rawValue))) { 
+            modifiers.insert(.function) 
+        }
         return modifiers
     }
 
