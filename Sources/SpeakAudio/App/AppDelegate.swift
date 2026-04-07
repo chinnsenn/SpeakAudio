@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 AppKit 生命周期，依赖 AppModel/StatusBar/Settings 进行装配
- * [OUTPUT]: 对外提供 AppDelegate，完成应用启动、权限预热与菜单栏初始化
+ * [OUTPUT]: 对外提供 AppDelegate，完成应用启动、权限预热、菜单栏初始化与权限完成后的重启
  * [POS]: App 模块的组装根节点，是全局对象依赖图的唯一创建者
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -25,7 +25,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let model = AppModel(settings: settings, diagnostics: permissionDiagnostics)
         self.model = model
         
-        onboardingWindowController = OnboardingWindowController(diagnostics: permissionDiagnostics)
+        onboardingWindowController = OnboardingWindowController(
+            diagnostics: permissionDiagnostics,
+            onCompletion: { [weak self] in
+                guard let self else { return }
+                guard self.permissionDiagnostics.isFullyGranted else { return }
+                self.relaunchApplication()
+            }
+        )
 
         settingsWindowController = SettingsWindowController(
             contentView: SettingsView(
@@ -62,6 +69,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         
         if !permissionDiagnostics.isFullyGranted {
             onboardingWindowController?.present()
+        }
+    }
+
+    private func relaunchApplication() {
+        let launcher = Process()
+
+        if Bundle.main.bundleURL.pathExtension == "app" {
+            launcher.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+            launcher.arguments = ["-n", Bundle.main.bundleURL.path]
+        } else if let executableURL = Bundle.main.executableURL {
+            launcher.executableURL = executableURL
+            launcher.arguments = Array(CommandLine.arguments.dropFirst())
+        } else {
+            return
+        }
+
+        do {
+            try launcher.run()
+            NSApp.terminate(nil)
+        } catch {
+            NSLog("Relaunch failed: %@", error.localizedDescription)
         }
     }
 }

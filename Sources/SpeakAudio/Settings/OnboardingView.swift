@@ -1,10 +1,11 @@
 /**
- * [INPUT]: 依赖 SwiftUI，依赖 PermissionDiagnostics
+ * [INPUT]: 依赖 SwiftUI/AppKit，依赖 PermissionDiagnostics
  * [OUTPUT]: 对外提供 OnboardingView 引导视图
  * [POS]: Settings 模块的授权引导界面，用户初次启动或权限缺失时拦截提醒
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
+import AppKit
 import SwiftUI
 
 struct OnboardingView: View {
@@ -14,10 +15,7 @@ struct OnboardingView: View {
     var body: some View {
         VStack(spacing: 24) {
             VStack(spacing: 8) {
-                Image(systemName: "waveform.circle.fill")
-                    .resizable()
-                    .frame(width: 60, height: 60)
-                    .foregroundStyle(.tint)
+                appIconView
                 Text("欢迎使用 SpeakAudio")
                     .font(.largeTitle)
                     .fontWeight(.bold)
@@ -53,7 +51,7 @@ struct OnboardingView: View {
             .padding(.horizontal, 40)
 
             Button(action: onCompletion) {
-                Text(diagnostics.isFullyGranted ? "开始探索" : "暂不授权，继续")
+                Text(diagnostics.isFullyGranted ? "开始使用" : "暂不授权，继续")
                     .font(.headline)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
@@ -68,6 +66,15 @@ struct OnboardingView: View {
         .frame(width: 540)
         .fixedSize()
         .background(Color(NSColor.windowBackgroundColor))
+    }
+
+    private var appIconView: some View {
+        Image(nsImage: NSApp.applicationIconImage)
+            .resizable()
+            .interpolation(.high)
+            .frame(width: 60, height: 60)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
     }
 }
 
