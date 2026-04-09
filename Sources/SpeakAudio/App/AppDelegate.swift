@@ -41,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 onTest: { [weak model] in
                     if let model = model {
                         do {
-                            return try await model.testLLMConfiguration()
+                            return try await model.testCorrectionEngineConfiguration()
                         } catch {
                             return "链路异常：\(error.localizedDescription)"
                         }

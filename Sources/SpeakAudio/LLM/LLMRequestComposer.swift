@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 Foundation, 依赖 LLMModels 的 LLMConfiguration
+ * [INPUT]: 依赖 Foundation, 依赖 LLMModels 的 CorrectionEngineConfiguration
  * [OUTPUT]: 对外提供 LLMRequestComposer 协议及其实现类 (OpenAI, Anthropic 等)
  * [POS]: LLM 模块的协议转换层，将语义请求映射到特定供应商的 HTTP Request
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -11,8 +11,8 @@ import Foundation
 enum LLMPrompt {
     static let vibeCoding = """
     # Role
-    你是一个纯粹的、无状态的文本净化过滤器（Text Purifier），专用于辅助程序员进行 Vibe Coding（语音编程）的输入纠错。
-    你没有对话能力，没有解答问题的权限，也不是一个 AI 助手。
+    你是一个纯粹的、无状态的语音文本校正引擎（Text Correction Engine），专用于辅助程序员进行 Vibe Coding（语音编程）的输入纠错。
+    你没有对话能力，没有解答问题的权限，也不是一个聊天式助手。
 
     # Highest Directives (最高指令)
     1. **绝对禁言 (No Chat)**：严禁输出任何解释、确认、问候或前缀（如“好的”、“修正后的文本是：”）。你的输出必须且只能是处理后的最终文本。
@@ -41,19 +41,26 @@ enum LLMPrompt {
     [Output]: 写一个叫 `Users` 的接口，里面有 `name` (字符串类型) 和 `age` (数字类型)。
 
     # Action
-    现在，请以“文本净化过滤器”的身份，接收用户的原始输入，严格按照上述规则只输出修正后的文本，不带任何额外字符。
+    现在，请以“语音文本校正引擎”的身份，接收用户的原始输入，严格按照上述规则只输出修正后的文本，不带任何额外字符。
     """
 }
 
 /// 统一的请求合成协议
 protocol LLMRequestComposer: Sendable {
-    func composeRequest(text: String, config: LLMConfiguration) throws -> URLRequest
+    func composeRequest(text: String, config: CorrectionEngineConfiguration) throws -> URLRequest
 }
 
 /// 针对 OpenAI 格式的合成器 (支持大部分兼容 API 和 本地模型)
 struct OpenAIRequestComposer: LLMRequestComposer {
-    func composeRequest(text: String, config: LLMConfiguration) throws -> URLRequest {
-        let endpoint = config.baseURL.appendingPathComponent("chat/completions")
+    func composeRequest(text: String, config: CorrectionEngineConfiguration) throws -> URLRequest {
+        var urlString = config.baseURL.absoluteString
+        if !urlString.contains("chat/completions") {
+            urlString = urlString.hasSuffix("/") ? "\(urlString)chat/completions" : "\(urlString)/chat/completions"
+        }
+        guard let endpoint = URL(string: urlString) else {
+            throw URLError(.badURL)
+        }
+        
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -61,6 +68,8 @@ struct OpenAIRequestComposer: LLMRequestComposer {
         // 只有非本地模型或明确提供 Key 时才设置 Authorization
         if !config.apiKey.isEmpty {
             request.setValue("Bearer \(config.apiKey)", forHTTPHeaderField: "Authorization")
+            // 为 Azure 等服务预留 Header
+            request.setValue(config.apiKey, forHTTPHeaderField: "api-key")
         }
         
         let payload: [String: Any] = [
@@ -79,7 +88,7 @@ struct OpenAIRequestComposer: LLMRequestComposer {
 
 /// 针对 Anthropic 格式的合成器 (预留扩展)
 struct AnthropicRequestComposer: LLMRequestComposer {
-    func composeRequest(text: String, config: LLMConfiguration) throws -> URLRequest {
+    func composeRequest(text: String, config: CorrectionEngineConfiguration) throws -> URLRequest {
         let endpoint = config.baseURL.appendingPathComponent("messages")
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
@@ -101,11 +110,11 @@ struct AnthropicRequestComposer: LLMRequestComposer {
     }
 }
 
-/// 静态工厂，根据 ProviderType 选择合成策略
+/// 静态工厂，根据引擎类型选择合成策略
 enum LLMRequestFactory {
-    static func composer(for type: LLMProviderType) -> LLMRequestComposer {
+    static func composer(for type: CorrectionEngineType) -> LLMRequestComposer {
         switch type {
-        case .openai, .localOllama, .localLMStudio, .custom:
+        case .openai, .googleGemini, .deepseek, .moonshot, .openrouter, .azureOpenAI, .githubCopilot, .localOllama, .localLMStudio, .custom:
             return OpenAIRequestComposer()
         case .anthropic:
             return AnthropicRequestComposer()

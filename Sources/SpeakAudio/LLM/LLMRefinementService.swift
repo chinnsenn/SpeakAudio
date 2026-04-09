@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 Foundation 的 URLSession，依赖 AppSettings 提供的 LLMConfiguration
+ * [INPUT]: 依赖 Foundation 的 URLSession，依赖 AppSettings 提供的 CorrectionEngineConfiguration
  * [OUTPUT]: 对外提供 LLMRefinementService 以保守纠错转录文本
  * [POS]: LLM 模块的网络边界，位于本地转录与最终注入之间
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -24,7 +24,7 @@ actor LLMRefinementService {
         self.session = session
     }
 
-    func refine(text: String, configuration: LLMConfiguration) async throws -> String {
+    func refine(text: String, configuration: CorrectionEngineConfiguration) async throws -> String {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return text }
 

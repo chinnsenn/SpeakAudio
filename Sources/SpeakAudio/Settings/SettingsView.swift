@@ -1,29 +1,29 @@
 /**
- * [INPUT]: 依赖 SwiftUI，依赖 AppSettings 与 LLMRefinementService 和 PermissionDiagnostics
- * [OUTPUT]: 对外提供 SettingsView 设置页 (多标签结构)
- * [POS]: Settings 模块的用户界面，被设置窗口承载，支持通用与校正 (Refinement) 配置切换
+ * [INPUT]: 依赖 SwiftUI，依赖 AppSettings 与 PermissionDiagnostics, 以及 LLMDiscoveryService
+ * [OUTPUT]: 对外提供 SettingsView 设置页 (三栏结构)
+ * [POS]: Settings 模块的用户界面，被设置窗口承载
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 
 import SwiftUI
 
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case general = "通用"
-    case refinement = "校正"
+    case general = "General"
+    case correctionEngines = "Correction Engines"
     
     var id: String { rawValue }
     
     var icon: String {
         switch self {
         case .general: return "gearshape.fill"
-        case .refinement: return "sparkles"
+        case .correctionEngines: return "cube.box.fill"
         }
     }
     
     var color: Color {
         switch self {
         case .general: return .gray
-        case .refinement: return .purple
+        case .correctionEngines: return .teal
         }
     }
 }
@@ -35,12 +35,13 @@ struct SettingsView: View {
     let onRequestPermissions: @MainActor () -> Void
     let onSave: @MainActor () -> Void
 
-    @State private var selectedTab: SettingsTab = .general
+    @State private var selectedTab: SettingsTab? = .correctionEngines
     @State private var isTesting = false
     @State private var testResult: String?
-
+    
     var body: some View {
-        NavigationSplitView {
+        VStack(spacing: 0) {
+            NavigationSplitView {
             // Sidebar
             List(selection: $selectedTab) {
                 Section {
@@ -50,9 +51,9 @@ struct SettingsView: View {
                                 ZStack {
                                     RoundedRectangle(cornerRadius: 6, style: .continuous)
                                         .fill(tab.color.gradient)
-                                        .frame(width: 28, height: 28)
+                                        .frame(width: 24, height: 24)
                                     Image(systemName: tab.icon)
-                                        .font(.system(size: 14, weight: .semibold))
+                                        .font(.system(size: 12, weight: .semibold))
                                         .foregroundStyle(.white)
                                 }
                                 Text(tab.rawValue)
@@ -64,33 +65,79 @@ struct SettingsView: View {
                 }
             }
             .listStyle(.sidebar)
-            .navigationSplitViewColumnWidth(min: 160, ideal: 200, max: 240)
+            .navigationSplitViewColumnWidth(min: 160, ideal: 180, max: 240)
+            
+        } content: {
+            if selectedTab == .general {
+                List {
+                    Text("通用设置项目")
+                        .foregroundStyle(.secondary)
+                        .padding(.vertical, 100)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                }
+                .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 300)
+            } else if selectedTab == .correctionEngines {
+                CorrectionEngineListView(settings: settings, onSave: onSave)
+                    .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 340)
+            } else {
+                Text("Select an item").foregroundStyle(.secondary)
+            }
         } detail: {
-            // Content
+            // Detail Content
             Group {
-                switch selectedTab {
-                case .general:
+                if selectedTab == .general {
                     GeneralSettingsView(
                         settings: settings,
                         diagnostics: diagnostics,
                         onRequestPermissions: onRequestPermissions
                     )
-                case .refinement:
-                    RefinementSettingsView(
+                } else if selectedTab == .correctionEngines {
+                    CorrectionEngineDetailView(
                         settings: settings,
                         isTesting: $isTesting,
                         testResult: $testResult,
                         onTest: onTest,
                         onSave: onSave
                     )
+                } else {
+                    Text("Select an item").foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle(selectedTab.rawValue)
+            .navigationTitle(selectedTab?.rawValue ?? "")
             .background(Color(NSColor.textBackgroundColor))
         }
-        .frame(minWidth: 700, minHeight: 500)
+        
+        Divider()
+        
+        HStack {
+            Text("All changes saved")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            
+            Spacer()
+            
+            Button("Close") {
+                NSApplication.shared.keyWindow?.close()
+            }
+            .keyboardShortcut(.escape, modifiers: [])
+            .buttonStyle(.bordered)
+            
+            Button("Save") {
+                onSave()
+                NSApplication.shared.keyWindow?.close()
+            }
+            .keyboardShortcut(.defaultAction)
+            .buttonStyle(.borderedProminent)
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .background(Color(NSColor.windowBackgroundColor))
+        }
+        .frame(minWidth: 960, minHeight: 650)
     }
 }
+
+// MARK: - General Settings
 
 private struct GeneralSettingsView: View {
     @Bindable var settings: AppSettings
@@ -130,406 +177,7 @@ private struct GeneralSettingsView: View {
                 )
             }
             .padding(40)
-        }
-    }
-}
-
-private struct RefinementSettingsView: View {
-    @Bindable var settings: AppSettings
-    @Binding var isTesting: Bool
-    @Binding var testResult: String?
-    let onTest: @MainActor () async -> String
-    let onSave: @MainActor () -> Void
-    
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 32) {
-                RefinementServiceStatusHeader(settings: settings)
-                
-                LLMProviderList(settings: settings, onSave: onSave)
-                
-                if let selectedID = settings.selectedServiceID,
-                   let index = settings.llmServices.firstIndex(where: { $0.id == selectedID }) {
-                    LLMConfigCard(
-                        instance: $settings.llmServices[index],
-                        isTesting: $isTesting,
-                        testResult: $testResult,
-                        onTest: onTest,
-                        onSave: onSave
-                    )
-                    .opacity(settings.llmEnabled ? 1.0 : 0.6)
-                    .disabled(!settings.llmEnabled)
-                } else if !settings.llmServices.isEmpty {
-                    VStack(spacing: 12) {
-                        Image(systemName: "cursorarrow.click.badge.clock")
-                            .font(.largeTitle)
-                            .foregroundStyle(.secondary)
-                        Text("请从侧边列表选择一个活跃的服务")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.vertical, 40)
-                }
-            }
-            .padding(40)
-        }
-    }
-}
-
-private struct RefinementServiceStatusHeader: View {
-    @Bindable var settings: AppSettings
-    
-    private var isConfigured: Bool {
-        settings.llmConfiguration != nil
-    }
-    
-    var body: some View {
-        HStack(spacing: 16) {
-            ZStack {
-                Circle()
-                    .fill(settings.llmEnabled ? (isConfigured ? Color.green.opacity(0.15) : Color.orange.opacity(0.15)) : Color.gray.opacity(0.1))
-                    .frame(width: 44, height: 44)
-                Image(systemName: settings.llmEnabled ? (isConfigured ? "sparkles" : "exclamationmark.triangle.fill") : "power.circle.fill")
-                    .font(.title2)
-                    .foregroundStyle(settings.llmEnabled ? (isConfigured ? .green : .orange) : .secondary)
-            }
-            
-            VStack(alignment: .leading, spacing: 4) {
-                Text("智能校正服务")
-                    .font(.headline)
-                Text(settings.llmEnabled ? (isConfigured ? "正在为您的转录提供智能优化。" : "已启用但未选中有效服务。") : "已禁用。转录结果将直接输出。")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            
-            Spacer()
-            
-            Toggle("", isOn: $settings.llmEnabled)
-                .toggleStyle(.switch)
-                .scaleEffect(0.8)
-        }
-        .padding(20)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color(NSColor.controlBackgroundColor)))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(settings.llmEnabled ? (isConfigured ? Color.green.opacity(0.3) : Color.orange.opacity(0.4)) : Color.clear, lineWidth: 1)
-        )
-    }
-}
-
-private struct LLMProviderList: View {
-    @Bindable var settings: AppSettings
-    let onSave: @MainActor () -> Void
-    @State private var showingAddSheet = false
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("已添加的供应商")
-                    .font(.headline)
-                Spacer()
-                Button {
-                    showingAddSheet = true
-                } label: {
-                    Label("添加", systemImage: "plus.circle.fill")
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Color.accentColor)
-            }
-            
-            if settings.llmServices.isEmpty {
-                Button {
-                    showingAddSheet = true
-                } label: {
-                    HStack {
-                        Spacer()
-                        VStack(spacing: 8) {
-                            Image(systemName: "plus.square.dashed")
-                                .font(.title)
-                            Text("点击添加首个 LLM 供应商")
-                        }
-                        .foregroundStyle(.secondary)
-                        .padding(.vertical, 20)
-                        Spacer()
-                    }
-                    .background(RoundedRectangle(cornerRadius: 12).stroke(style: StrokeStyle(lineWidth: 1, dash: [4])))
-                }
-                .buttonStyle(.plain)
-            } else {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 12) {
-                        ForEach(settings.llmServices) { service in
-                            ProviderCard(
-                                service: service,
-                                isSelected: settings.selectedServiceID == service.id,
-                                onSelect: { settings.selectedServiceID = service.id },
-                                onDelete: { deleteService(service) }
-                            )
-                        }
-                    }
-                    .padding(.vertical, 4)
-                }
-            }
-        }
-        .sheet(isPresented: $showingAddSheet) {
-            AddProviderSheet(settings: settings, onSave: onSave)
-        }
-    }
-    
-    private func deleteService(_ service: LLMServiceInstance) {
-        settings.llmServices.removeAll(where: { $0.id == service.id })
-        if settings.selectedServiceID == service.id {
-            settings.selectedServiceID = settings.llmServices.first?.id
-        }
-        onSave()
-    }
-}
-
-private struct ProviderCard: View {
-    let service: LLMServiceInstance
-    let isSelected: Bool
-    let onSelect: () -> Void
-    let onDelete: () -> Void
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Image(systemName: iconForType(service.type))
-                    .foregroundStyle(isSelected ? .white : Color.accentColor)
-                Spacer()
-                if isSelected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.white)
-                }
-            }
-            
-            Spacer()
-            
-            Text(service.name)
-                .font(.system(size: 13, weight: .bold))
-                .lineLimit(1)
-                .foregroundStyle(isSelected ? .white : .primary)
-            
-            Text(service.model)
-                .font(.system(size: 10, design: .monospaced))
-                .lineLimit(1)
-                .foregroundStyle(isSelected ? .white.opacity(0.8) : .secondary)
-        }
-        .padding(12)
-        .frame(width: 140, height: 100)
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(isSelected ? Color.accentColor : Color(NSColor.controlBackgroundColor))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(isSelected ? Color.clear : Color.primary.opacity(0.1), lineWidth: 1)
-        )
-        .onTapGesture(perform: onSelect)
-        .contextMenu {
-            Button("删除", role: .destructive, action: onDelete)
-        }
-    }
-    
-    private func iconForType(_ type: LLMProviderType) -> String {
-        switch type {
-        case .openai: return "sparkles"
-        case .anthropic: return "leaf.fill"
-        case .localOllama, .localLMStudio: return "desktopcomputer"
-        case .custom: return "terminal.fill"
-        }
-    }
-}
-
-private struct AddProviderSheet: View {
-    @Bindable var settings: AppSettings
-    let onSave: () -> Void
-    @Environment(\.dismiss) var dismiss
-    
-    @State private var name: String = ""
-    @State private var type: LLMProviderType = .openai
-    @State private var baseURL: String = ""
-    @State private var apiKey: String = ""
-    @State private var model: String = ""
-    
-    var body: some View {
-        VStack(spacing: 20) {
-            Text("添加 LLM 供应商")
-                .font(.headline)
-            
-            Form {
-                TextField("名称", text: $name, prompt: Text("例如：我的 DeepSeek"))
-                
-                Picker("类型", selection: $type) {
-                    Text("OpenAI").tag(LLMProviderType.openai)
-                    Text("Anthropic").tag(LLMProviderType.anthropic)
-                    Text("Ollama (本地)").tag(LLMProviderType.localOllama)
-                    Text("LM Studio (本地)").tag(LLMProviderType.localLMStudio)
-                    Text("自定义").tag(LLMProviderType.custom)
-                }
-                .onChange(of: type) { _, newType in
-                    baseURL = newType.defaultBaseURL
-                    if newType == .localOllama { model = "llama3" }
-                    else if newType == .localLMStudio { model = "model-id" }
-                }
-                
-                TextField("Base URL", text: $baseURL)
-                
-                if type != .localOllama && type != .localLMStudio {
-                    SecureField("API Key", text: $apiKey)
-                }
-                
-                TextField("Model ID", text: $model)
-            }
-            .formStyle(.grouped)
-            
-            HStack {
-                Button("取消") { dismiss() }
-                Spacer()
-                Button("添加") {
-                    let newService = LLMServiceInstance(
-                        name: name.isEmpty ? type.rawValue.capitalized : name,
-                        type: type,
-                        baseURL: baseURL,
-                        apiKey: apiKey,
-                        model: model
-                    )
-                    settings.llmServices.append(newService)
-                    settings.selectedServiceID = newService.id
-                    onSave()
-                    dismiss()
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(baseURL.isEmpty || model.isEmpty)
-            }
-        }
-        .padding()
-        .frame(width: 400)
-    }
-}
-
-private struct LLMConfigCard: View {
-    @Binding var instance: LLMServiceInstance
-    @Binding var isTesting: Bool
-    @Binding var testResult: String?
-    let onTest: @MainActor () async -> String
-    let onSave: @MainActor () -> Void
-    
-    var body: some View {
-        VStack(spacing: 0) {
-            // Header
-            HStack(spacing: 16) {
-                ZStack {
-                    Circle()
-                        .fill(Color.accentColor.opacity(0.1))
-                        .frame(width: 44, height: 44)
-                    Image(systemName: "slider.horizontal.3")
-                        .font(.title2)
-                        .foregroundStyle(Color.accentColor)
-                }
-                
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("配置详情")
-                        .font(.headline)
-                    Text("针对当前选中的供应商及其端点设置。")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-            }
-            .padding(20)
-            
-            Divider()
-            
-            // Form body
-            VStack(spacing: 16) {
-                InputField(title: "Service Name", text: $instance.name, prompt: "Name", onSave: onSave)
-                InputField(title: "Base URL", text: $instance.baseURL, prompt: "https://...", onSave: onSave)
-                if instance.type != .localOllama && instance.type != .localLMStudio {
-                    SecureInputField(title: "API Key", text: $instance.apiKey, prompt: "sk-...", onSave: onSave)
-                }
-                InputField(title: "Model ID", text: $instance.model, prompt: "gpt-4o", onSave: onSave)
-            }
-            .padding(20)
-            
-            Divider()
-            
-            // Footer Action
-            HStack {
-                if let testResult {
-                    Text(testResult)
-                        .font(.caption)
-                        .foregroundStyle(testResult.contains("成功") ? .green : .red)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer()
-                Button {
-                    isTesting = true
-                    testResult = nil
-                    Task {
-                        testResult = await onTest()
-                        isTesting = false
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        if isTesting {
-                            ProgressView().controlSize(.small)
-                            Text("握手中...")
-                        } else {
-                            Image(systemName: "sparkles.rectangle")
-                            Text("测试")
-                        }
-                    }
-                    .frame(minWidth: 60)
-                }
-                .disabled(isTesting || instance.baseURL.isEmpty)
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-            }
-            .padding(16)
-            .background(Color(NSColor.textBackgroundColor).opacity(0.3))
-        }
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color(NSColor.controlBackgroundColor)).shadow(color: .black.opacity(0.05), radius: 5, y: 2))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.black.opacity(0.05), lineWidth: 1))
-    }
-}
-
-private struct InputField: View {
-    let title: String
-    @Binding var text: String
-    let prompt: String
-    let onSave: () -> Void
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(.system(.caption, design: .monospaced))
-                .foregroundStyle(.secondary)
-            TextField("", text: $text, prompt: Text(prompt))
-                .textFieldStyle(.roundedBorder)
-                .font(.system(.body, design: .monospaced))
-                .onChange(of: text) { _, _ in onSave() }
-        }
-    }
-}
-
-private struct SecureInputField: View {
-    let title: String
-    @Binding var text: String
-    let prompt: String
-    let onSave: () -> Void
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(.system(.caption, design: .monospaced))
-                .foregroundStyle(.secondary)
-            SecureField("", text: $text, prompt: Text(prompt))
-                .textFieldStyle(.roundedBorder)
-                .font(.system(.body, design: .monospaced))
-                .onChange(of: text) { _, _ in onSave() }
+            .frame(maxWidth: 800)
         }
     }
 }
@@ -583,5 +231,488 @@ private struct PermissionStatusCard: View {
                 .stroke(isGranted ? Color.green.opacity(0.3) : Color.orange.opacity(0.4), lineWidth: 1)
         )
         .animation(.spring(response: 0.4, dampingFraction: 0.8), value: isGranted)
+    }
+}
+
+// MARK: - Correction Engine List Column
+
+private struct CorrectionEngineListView: View {
+    @Bindable var settings: AppSettings
+    let onSave: @MainActor () -> Void
+    
+    @State private var showingAddCorrectionEngineSheet = false
+    @State private var searchQuery = ""
+    
+    var filteredCorrectionEngines: [CorrectionEngineInstance] {
+        if searchQuery.isEmpty { return settings.correctionEngines }
+        return settings.correctionEngines.filter { $0.name.localizedCaseInsensitiveContains(searchQuery) }
+    }
+    
+    var body: some View {
+        VStack(spacing: 0) {
+            List(selection: $settings.selectedCorrectionEngineID) {
+                ForEach(filteredCorrectionEngines) { service in
+                    CorrectionEngineItemRow(service: service)
+                        .tag(service.id)
+                }
+            }
+            .listStyle(.inset)
+            .searchable(text: $searchQuery, prompt: "Search correction engines...")
+            
+            Divider()
+            
+            HStack(spacing: 8) {
+                Button {
+                    showingAddCorrectionEngineSheet = true
+                } label: {
+                    Image(systemName: "plus")
+                        .foregroundColor(.secondary)
+                        .frame(width: 24, height: 24)
+                }
+                .buttonStyle(.plain)
+                
+                Button {
+                    if let selected = settings.selectedCorrectionEngineID {
+                        settings.correctionEngines.removeAll(where: { $0.id == selected })
+                        settings.selectedCorrectionEngineID = settings.correctionEngines.first?.id
+                        onSave()
+                    }
+                } label: {
+                    Image(systemName: "minus")
+                        .foregroundColor(.secondary)
+                        .frame(width: 24, height: 24)
+                }
+                .buttonStyle(.plain)
+                .disabled(settings.selectedCorrectionEngineID == nil)
+                
+                Spacer()
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Color(NSColor.windowBackgroundColor))
+        }
+        .sheet(isPresented: $showingAddCorrectionEngineSheet) {
+            AddCorrectionEngineSheet(settings: settings, onSave: onSave)
+        }
+    }
+}
+
+private struct CorrectionEngineItemRow: View {
+    let service: CorrectionEngineInstance
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: iconForType(service.type))
+                .foregroundColor(.accentColor)
+                .font(.system(size: 16))
+                .frame(width: 20)
+            
+            VStack(alignment: .leading, spacing: 2) {
+                Text(service.name)
+                    .font(.body)
+                    .lineLimit(1)
+                
+                HStack {
+                    if service.type == .custom {
+                        Text("CUSTOM")
+                            .font(.system(size: 9, weight: .bold))
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1)
+                            .background(Color.secondary.opacity(0.2))
+                            .cornerRadius(4)
+                    } else {
+                        Text(service.type.rawValue.capitalized)
+                            .font(.system(size: 10))
+                            .foregroundColor(.secondary)
+                    }
+                }
+            }
+            Spacer()
+            if service.isEnabled {
+                Circle()
+                    .fill(Color.green)
+                    .frame(width: 6, height: 6)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+    
+    private func iconForType(_ type: CorrectionEngineType) -> String {
+        switch type {
+        case .openai: return "sparkles"
+        case .anthropic: return "cpu"
+        case .googleGemini: return "star.circle.fill"
+        case .deepseek: return "brain.head.profile"
+        case .moonshot: return "moon.stars.fill"
+        case .openrouter: return "network"
+        case .azureOpenAI: return "cloud.fill"
+        case .githubCopilot: return "curlybraces"
+        case .localOllama, .localLMStudio: return "desktopcomputer"
+        case .custom: return "terminal.fill"
+        }
+    }
+}
+
+// MARK: - Add Correction Engine Sheet
+
+private struct AddCorrectionEngineSheet: View {
+    @Bindable var settings: AppSettings
+    let onSave: () -> Void
+    @Environment(\.dismiss) var dismiss
+    
+    @State private var name: String = ""
+    @State private var type: CorrectionEngineType = .openai
+    @State private var baseURL: String = ""
+    @State private var apiKey: String = ""
+    
+    var body: some View {
+        VStack(spacing: 20) {
+            Text("Add Correction Engine")
+                .font(.headline)
+            
+            Form {
+                TextField("Name", text: $name, prompt: Text("e.g. My DeepSeek"))
+                
+                Picker("Engine Type", selection: $type) {
+                    Text("OpenAI").tag(CorrectionEngineType.openai)
+                    Text("Anthropic").tag(CorrectionEngineType.anthropic)
+                    Text("Google Gemini").tag(CorrectionEngineType.googleGemini)
+                    Text("DeepSeek").tag(CorrectionEngineType.deepseek)
+                    Text("Moonshot / Kimi").tag(CorrectionEngineType.moonshot)
+                    Text("OpenRouter").tag(CorrectionEngineType.openrouter)
+                    Text("Azure OpenAI").tag(CorrectionEngineType.azureOpenAI)
+                    Text("GitHub Copilot").tag(CorrectionEngineType.githubCopilot)
+                    Text("Ollama (Local)").tag(CorrectionEngineType.localOllama)
+                    Text("LM Studio (Local)").tag(CorrectionEngineType.localLMStudio)
+                    Text("Custom").tag(CorrectionEngineType.custom)
+                }
+                .onChange(of: type) { _, newType in
+                    baseURL = newType.defaultBaseURL
+                }
+                
+                TextField("Base URL (Optional)", text: $baseURL)
+                
+                if type != .localOllama && type != .localLMStudio {
+                    SecureField("API Key", text: $apiKey)
+                }
+            }
+            .formStyle(.grouped)
+            
+            HStack {
+                Button("Cancel") { dismiss() }
+                Spacer()
+                Button("Add") {
+                    let newService = CorrectionEngineInstance(
+                        name: name.isEmpty ? type.rawValue.capitalized : name,
+                        type: type,
+                        baseURL: baseURL,
+                        apiKey: apiKey,
+                        selectedModelID: nil,
+                        availableModels: [],
+                        isEnabled: true
+                    )
+                    settings.correctionEngines.append(newService)
+                    settings.selectedCorrectionEngineID = newService.id
+                    onSave()
+                    dismiss()
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding()
+        .frame(width: 400)
+    }
+}
+
+// MARK: - Details Column
+
+private struct CorrectionEngineDetailView: View {
+    @Bindable var settings: AppSettings
+    @Binding var isTesting: Bool
+    @Binding var testResult: String?
+    let onTest: @MainActor () async -> String
+    let onSave: @MainActor () -> Void
+    
+    var body: some View {
+        VStack(spacing: 0) {
+            if let selectedID = settings.selectedCorrectionEngineID,
+               let index = settings.correctionEngines.firstIndex(where: { $0.id == selectedID }) {
+                CorrectionEngineEditorPanel(
+                    service: $settings.correctionEngines[index],
+                    isGlobalEnabled: $settings.correctionEngineEnabled,
+                    isTesting: $isTesting,
+                    testResult: $testResult,
+                    onTest: onTest,
+                    onSave: onSave
+                )
+            } else {
+                VStack(spacing: 12) {
+                    Image(systemName: "cube.box")
+                        .font(.system(size: 48))
+                        .foregroundStyle(.tertiary)
+                    Text("No Engine Selected")
+                        .font(.headline)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+    }
+}
+
+private struct CorrectionEngineEditorPanel: View {
+    @Binding var service: CorrectionEngineInstance
+    @Binding var isGlobalEnabled: Bool
+    @Binding var isTesting: Bool
+    @Binding var testResult: String?
+    let onTest: @MainActor () async -> String
+    let onSave: @MainActor () -> Void
+    
+    @State private var isFetchingCorrectionModels = false
+    @State private var modelSearchQuery = ""
+    
+    var filteredCorrectionModels: [CorrectionEngineModelInfo] {
+        if modelSearchQuery.isEmpty { return service.availableModels }
+        return service.availableModels.filter { $0.id.localizedCaseInsensitiveContains(modelSearchQuery) }
+    }
+    
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                // Header
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(service.name)
+                                .font(.title2.weight(.bold))
+                            if service.type == .custom {
+                                Text("CUSTOM")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Color.secondary.opacity(0.2))
+                                    .cornerRadius(6)
+                            } else {
+                                Text("Active")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(Color.teal.opacity(0.2))
+                                    .foregroundColor(.teal)
+                                    .cornerRadius(6)
+                            }
+                        }
+                        Text("\(service.type.rawValue.capitalized) models supported")
+                            .font(.callout)
+                            .foregroundColor(.secondary)
+                    }
+                    Spacer()
+                    VStack {
+                        Toggle("", isOn: $service.isEnabled)
+                            .toggleStyle(.switch)
+                    }
+                }
+                
+                Divider()
+                
+                // Auth & Endpoint Form
+                VStack(alignment: .leading, spacing: 16) {
+                    InputField(title: "API Key", text: $service.apiKey, prompt: "sk-...", isSecure: true, onSave: onSave)
+                    InputField(title: "Base URL (Optional)", text: $service.baseURL, prompt: service.type.defaultBaseURL, isSecure: false, onSave: onSave)
+                    
+                    HStack(spacing: 12) {
+                        Button {
+                            Task {
+                                isTesting = true
+                                testResult = nil
+                                let result = await onTest()
+                                testResult = result
+                                isTesting = false
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                if isTesting {
+                                    ProgressView().controlSize(.small)
+                                } else {
+                                    Image(systemName: "bolt.fill").foregroundColor(.yellow)
+                                }
+                                Text(isTesting ? "Testing..." : "Verify Connection")
+                            }
+                        }
+                        .disabled(isTesting || (service.apiKey.isEmpty && service.type != .localOllama && service.type != .localLMStudio))
+                        
+                        if let res = testResult {
+                            Text(res)
+                                .font(.caption)
+                                .foregroundColor(res.localizedCaseInsensitiveContains("成功") || res.localizedCaseInsensitiveContains("ok") || res.localizedCaseInsensitiveContains("success") ? .green : .red)
+                                .lineLimit(2)
+                        }
+                    }
+                    .padding(.top, 4)
+                }
+                .padding()
+                .background(RoundedRectangle(cornerRadius: 12).fill(Color(NSColor.controlBackgroundColor)))
+                
+                // Models Section
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        Text("Models")
+                            .font(.headline)
+                        Spacer()
+                        Button {
+                            Task { await fetchCorrectionModels() }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "arrow.down.circle")
+                                Text("Fetch")
+                            }
+                        }
+                        .disabled(isFetchingCorrectionModels || (service.baseURL.isEmpty && service.type != .localOllama && service.type != .localLMStudio))
+                    }
+                    
+                    if isFetchingCorrectionModels {
+                        HStack {
+                            ProgressView().controlSize(.small)
+                            Text("Fetching available models...").foregroundColor(.secondary)
+                            Spacer()
+                        }
+                        .padding()
+                    } else if service.availableModels.isEmpty {
+                        Text("No models fetched yet. Click Fetch to retrieve available models.")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                            .padding()
+                            .frame(maxWidth: .infinity, alignment: .center)
+                            .background(RoundedRectangle(cornerRadius: 12).stroke(style: StrokeStyle(lineWidth: 1, dash: [4])))
+                    } else {
+                        VStack(spacing: 0) {
+                            HStack {
+                                Image(systemName: "magnifyingglass").foregroundColor(.secondary)
+                                TextField("Search models...", text: $modelSearchQuery)
+                                    .textFieldStyle(.plain)
+                            }
+                            .padding(10)
+                            .background(Color(NSColor.windowBackgroundColor))
+                            
+                            Divider()
+                            
+                            ScrollView {
+                                LazyVStack(spacing: 0) {
+                                    ForEach(filteredCorrectionModels) { model in
+                                        ModelRow(model: model, isSelected: service.selectedModelID == model.id) {
+                                            service.selectedModelID = model.id
+                                            onSave()
+                                        }
+                                        Divider().padding(.leading, 16)
+                                    }
+                                }
+                            }
+                            .frame(height: 250)
+                        }
+                        .background(Color(NSColor.controlBackgroundColor))
+                        .cornerRadius(10)
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.primary.opacity(0.1), lineWidth: 1))
+                    }
+                }
+                
+                Spacer(minLength: 40)
+            }
+            .padding(32)
+        }
+    }
+    
+    private func fetchCorrectionModels() async {
+        isFetchingCorrectionModels = true
+        defer { isFetchingCorrectionModels = false }
+        
+        let discovery = LLMDiscoveryService()
+        do {
+            let fetched = try await discovery.fetchCorrectionModels(for: service)
+            // 简单排重并保留之前的启用状态
+            let existingDict = Dictionary(uniqueKeysWithValues: service.availableModels.map { ($0.id, $0) })
+            var updated: [CorrectionEngineModelInfo] = []
+            for fetchedModel in fetched {
+                if let existing = existingDict[fetchedModel.id] {
+                    updated.append(existing) // 保留先前的启用状态
+                } else {
+                    updated.append(fetchedModel)
+                }
+            }
+            service.availableModels = updated.sorted { $0.id < $1.id }
+            
+            if service.selectedModelID == nil, let first = updated.first {
+                service.selectedModelID = first.id
+            }
+            onSave()
+            
+        } catch {
+            print("Fetch models failed: \(error)")
+        }
+    }
+}
+
+private struct ModelRow: View {
+    let model: CorrectionEngineModelInfo
+    let isSelected: Bool
+    let onSelect: () -> Void
+    
+    var body: some View {
+        HStack {
+            Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
+                .foregroundColor(isSelected ? .teal : .secondary)
+                .onTapGesture(perform: onSelect)
+            
+            VStack(alignment: .leading, spacing: 2) {
+                Text(model.id)
+                    .font(.system(.body, design: .monospaced))
+                    .foregroundColor(isSelected ? .primary : .secondary)
+                
+                if let displayName = model.displayName, displayName != model.id {
+                    Text(displayName)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            }
+            .padding(.leading, 8)
+            
+            Spacer()
+            
+            Toggle("", isOn: .constant(model.isEnabled))
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .disabled(true) // For now just display
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 12)
+        .background(isSelected ? Color.teal.opacity(0.05) : Color.clear)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onSelect)
+    }
+}
+
+private struct InputField: View {
+    let title: String
+    @Binding var text: String
+    let prompt: String
+    let isSecure: Bool
+    let onSave: () -> Void
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.system(.caption, design: .monospaced))
+                .foregroundStyle(.secondary)
+            
+            if isSecure {
+                SecureField("", text: $text, prompt: Text(prompt))
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(.body, design: .monospaced))
+                    .onChange(of: text) { _, _ in onSave() }
+            } else {
+                TextField("", text: $text, prompt: Text(prompt))
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(.body, design: .monospaced))
+                    .onChange(of: text) { _, _ in onSave() }
+            }
+        }
     }
 }

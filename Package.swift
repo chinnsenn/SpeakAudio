@@ -35,6 +35,11 @@ let package = Package(
                 .linkedFramework("Speech"),
                 .linkedFramework("SwiftUI")
             ]
+        ),
+        .testTarget(
+            name: "SpeakAudioTests",
+            dependencies: ["SpeakAudio"],
+            path: "Tests/SpeakAudioTests"
         )
     ]
 )

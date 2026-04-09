@@ -17,15 +17,10 @@
 
     private enum Keys {
         static let language = "selectedLanguage"
-        static let llmEnabled = "llmEnabled"
-        static let llmServices = "llmServices"
-        static let selectedServiceID = "selectedLLMServiceID"
+        static let correctionEngineEnabled = "correctionEngineEnabled"
+        static let correctionEngines = "correctionEngines"
+        static let selectedCorrectionEngineID = "selectedCorrectionEngineID"
         static let hotkey = "globalHotkey"
-        
-        // Legacy keys for migration
-        static let legacyApiBaseURL = "apiBaseURL"
-        static let legacyApiKey = "apiKey"
-        static let legacyModel = "model"
     }
 
     var selectedLanguage: AppLanguage {
@@ -36,25 +31,25 @@
     }
 
 
-    var llmEnabled: Bool {
+    var correctionEngineEnabled: Bool {
         didSet {
-            defaults.set(llmEnabled, forKey: Keys.llmEnabled)
+            defaults.set(correctionEngineEnabled, forKey: Keys.correctionEngineEnabled)
             publishChange()
         }
     }
 
-    var llmServices: [LLMServiceInstance] = [] {
+    var correctionEngines: [CorrectionEngineInstance] = [] {
         didSet {
-            if let data = try? JSONEncoder().encode(llmServices) {
-                defaults.set(data, forKey: Keys.llmServices)
+            if let data = try? JSONEncoder().encode(correctionEngines) {
+                defaults.set(data, forKey: Keys.correctionEngines)
             }
             publishChange()
         }
     }
 
-    var selectedServiceID: UUID? {
+    var selectedCorrectionEngineID: UUID? {
         didSet {
-            defaults.set(selectedServiceID?.uuidString, forKey: Keys.selectedServiceID)
+            defaults.set(selectedCorrectionEngineID?.uuidString, forKey: Keys.selectedCorrectionEngineID)
             publishChange()
         }
     }
@@ -74,19 +69,31 @@
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         self.selectedLanguage = AppLanguage(rawValue: defaults.string(forKey: Keys.language) ?? "") ?? .zhCN
-        self.llmEnabled = defaults.object(forKey: Keys.llmEnabled) as? Bool ?? false
+        self.correctionEngineEnabled = defaults.object(forKey: Keys.correctionEngineEnabled) as? Bool ?? false
         
         // Load persistences
-        if let data = defaults.data(forKey: Keys.llmServices),
-           let services = try? JSONDecoder().decode([LLMServiceInstance].self, from: data) {
-            self.llmServices = services
+        if let data = defaults.data(forKey: Keys.correctionEngines),
+           let services = try? JSONDecoder().decode([CorrectionEngineInstance].self, from: data), !services.isEmpty {
+            self.correctionEngines = services
         } else {
-            self.llmServices = []
+            self.correctionEngines = [
+                CorrectionEngineInstance(name: "OpenAI", type: .openai, isEnabled: true),
+                CorrectionEngineInstance(name: "Anthropic", type: .anthropic, isEnabled: false),
+                CorrectionEngineInstance(name: "Google Gemini", type: .googleGemini, isEnabled: false),
+                CorrectionEngineInstance(name: "AiHubMix", type: .custom, isEnabled: false),
+                CorrectionEngineInstance(name: "DeepSeek", type: .deepseek, isEnabled: false),
+                CorrectionEngineInstance(name: "Moonshot", type: .moonshot, isEnabled: false),
+                CorrectionEngineInstance(name: "Z.AI Coding Plan", type: .custom, isEnabled: false),
+                CorrectionEngineInstance(name: "Kimi Coding Plan", type: .custom, isEnabled: false),
+                CorrectionEngineInstance(name: "OpenRouter", type: .openrouter, isEnabled: false),
+                CorrectionEngineInstance(name: "Azure OpenAI", type: .azureOpenAI, isEnabled: false),
+                CorrectionEngineInstance(name: "GitHub Copilot", type: .githubCopilot, isEnabled: false)
+            ]
         }
         
-        if let idString = defaults.string(forKey: Keys.selectedServiceID),
+        if let idString = defaults.string(forKey: Keys.selectedCorrectionEngineID),
            let uuid = UUID(uuidString: idString) {
-            self.selectedServiceID = uuid
+            self.selectedCorrectionEngineID = uuid
         }
 
         if let data = defaults.data(forKey: Keys.hotkey),
@@ -95,47 +102,18 @@
         } else {
             self.hotkey = .default
         }
-        
-        // 自动执行迁移逻辑
-        migrateLegacyLLMConfig()
     }
 
-    var llmConfiguration: LLMConfiguration? {
-        guard let id = selectedServiceID,
-              let instance = llmServices.first(where: { $0.id == id && $0.isEnabled }) else {
+    var correctionEngineConfiguration: CorrectionEngineConfiguration? {
+        guard let id = selectedCorrectionEngineID,
+              let instance = correctionEngines.first(where: { $0.id == id && $0.isEnabled }) else {
             // Fallback to first enabled if no explicit selection
-            if let firstEnabled = llmServices.first(where: { $0.isEnabled }) {
-                return LLMConfiguration(from: firstEnabled)
+            if let firstEnabled = correctionEngines.first(where: { $0.isEnabled }) {
+                return CorrectionEngineConfiguration(from: firstEnabled)
             }
             return nil
         }
-        return LLMConfiguration(from: instance)
-    }
-
-    private func migrateLegacyLLMConfig() {
-        let legacyURL = defaults.string(forKey: Keys.legacyApiBaseURL) ?? ""
-        let legacyKey = defaults.string(forKey: Keys.legacyApiKey) ?? ""
-        let legacyModel = defaults.string(forKey: Keys.legacyModel) ?? ""
-        
-        guard !legacyURL.isEmpty || !legacyKey.isEmpty || !legacyModel.isEmpty else { return }
-        
-        // 只有当服务列表为空时才迁移，避免重复生成
-        if llmServices.isEmpty {
-            let defaultService = LLMServiceInstance(
-                name: "默认服务 (已迁移)",
-                type: .openai,
-                baseURL: legacyURL,
-                apiKey: legacyKey,
-                model: legacyModel
-            )
-            self.llmServices = [defaultService]
-            self.selectedServiceID = defaultService.id
-        }
-        
-        // 迁移完成后清理旧字段，避免下次启动再次触发迁移逻辑
-        defaults.removeObject(forKey: Keys.legacyApiBaseURL)
-        defaults.removeObject(forKey: Keys.legacyApiKey)
-        defaults.removeObject(forKey: Keys.legacyModel)
+        return CorrectionEngineConfiguration(from: instance)
     }
 
     private func publishChange() {

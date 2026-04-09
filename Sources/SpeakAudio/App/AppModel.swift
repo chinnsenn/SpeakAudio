@@ -76,16 +76,16 @@ final class AppModel {
         settings.selectedLanguage = language
     }
 
-    func toggleLLM() {
-        settings.llmEnabled.toggle()
+    func toggleCorrectionEngine() {
+        settings.correctionEngineEnabled.toggle()
     }
 
-    func testLLMConfiguration() async throws -> String {
-        guard let configuration = settings.llmConfiguration else {
+    func testCorrectionEngineConfiguration() async throws -> String {
+        guard let configuration = settings.correctionEngineConfiguration else {
             throw NSError(domain: "LLMError", code: 1, userInfo: [NSLocalizedDescriptionKey: "配置凭据缺失"])
         }
         let _ = try await llm.refine(text: "Hello", configuration: configuration)
-        return "端点握手成功"
+        return "校正引擎连接成功"
     }
 
     // ─── Session Lifecycle ─────────────────────────────────────────────
@@ -137,7 +137,7 @@ final class AppModel {
         transition(to: .processing(text: "正在精准修正…"))
 
         var finalText = rawText
-        if settings.llmEnabled, let configuration = settings.llmConfiguration {
+        if settings.correctionEngineEnabled, let configuration = settings.correctionEngineConfiguration {
             do {
                 finalText = try await llm.refine(text: rawText, configuration: configuration)
             } catch {
