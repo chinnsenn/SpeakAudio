@@ -19,7 +19,7 @@ struct HotkeyRecorderView: View {
             Text("唤起热键")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(.secondary)
-            
+
             Button {
                 startRecording()
             } label: {
@@ -38,7 +38,9 @@ struct HotkeyRecorderView: View {
                     )
             }
             .buttonStyle(.plain)
-            
+            .accessibilityLabel("Hotkey Recorder")
+            .accessibilityIdentifier("settings.basics.hotkeyRecorder.record")
+
             if !isRecording && hotkey != .default {
                 Button {
                     hotkey = .default
@@ -49,8 +51,10 @@ struct HotkeyRecorderView: View {
                 }
                 .buttonStyle(.plain)
                 .help("重置为默认 Fn")
+                .accessibilityIdentifier("settings.basics.hotkeyRecorder.reset")
             }
         }
+        .accessibilityIdentifier("settings.basics.hotkeyRecorder")
         .onDisappear {
             stopRecording()
         }

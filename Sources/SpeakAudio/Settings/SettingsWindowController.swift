@@ -17,8 +17,10 @@ final class SettingsWindowController: NSWindowController {
         window.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
-        window.setContentSize(NSSize(width: 800, height: 520))
+        window.setContentSize(NSSize(width: 1040, height: 720))
         window.center()
+        window.identifier = NSUserInterfaceItemIdentifier("settings.window")
+        window.setAccessibilityIdentifier("settings.window")
         super.init(window: window)
         shouldCascadeWindows = false
     }

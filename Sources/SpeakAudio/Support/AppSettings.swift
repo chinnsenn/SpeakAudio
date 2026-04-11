@@ -1,9 +1,9 @@
- /**
-  * [INPUT]: 依赖 Foundation 的 UserDefaults，依赖 AppLanguage 的语言定义
-  * [OUTPUT]: 对外提供 AppSettings 配置对象与 LLM 配置快照
-  * [POS]: Support 的持久化配置中心，被 AppModel、菜单与设置窗口共享
-  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
-  */
+/**
+ * [INPUT]: 依赖 Foundation 的 UserDefaults，依赖 AppLanguage 的语言定义
+ * [OUTPUT]: 对外提供 AppSettings 配置对象与 correction provider 配置快照
+ * [POS]: Support 的持久化配置中心，被 AppModel、菜单与设置窗口共享
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
 
  import Foundation
  import Observation
@@ -33,6 +33,10 @@
 
     var correctionEngineEnabled: Bool {
         didSet {
+            if correctionEngineEnabled && !canEnableCorrectionEngine {
+                correctionEngineEnabled = false
+                return
+            }
             defaults.set(correctionEngineEnabled, forKey: Keys.correctionEngineEnabled)
             publishChange()
         }
@@ -73,22 +77,10 @@
         
         // Load persistences
         if let data = defaults.data(forKey: Keys.correctionEngines),
-           let services = try? JSONDecoder().decode([CorrectionEngineInstance].self, from: data), !services.isEmpty {
+           let services = try? JSONDecoder().decode([CorrectionEngineInstance].self, from: data) {
             self.correctionEngines = services
         } else {
-            self.correctionEngines = [
-                CorrectionEngineInstance(name: "OpenAI", type: .openai, isEnabled: true),
-                CorrectionEngineInstance(name: "Anthropic", type: .anthropic, isEnabled: false),
-                CorrectionEngineInstance(name: "Google Gemini", type: .googleGemini, isEnabled: false),
-                CorrectionEngineInstance(name: "AiHubMix", type: .custom, isEnabled: false),
-                CorrectionEngineInstance(name: "DeepSeek", type: .deepseek, isEnabled: false),
-                CorrectionEngineInstance(name: "Moonshot", type: .moonshot, isEnabled: false),
-                CorrectionEngineInstance(name: "Z.AI Coding Plan", type: .custom, isEnabled: false),
-                CorrectionEngineInstance(name: "Kimi Coding Plan", type: .custom, isEnabled: false),
-                CorrectionEngineInstance(name: "OpenRouter", type: .openrouter, isEnabled: false),
-                CorrectionEngineInstance(name: "Azure OpenAI", type: .azureOpenAI, isEnabled: false),
-                CorrectionEngineInstance(name: "GitHub Copilot", type: .githubCopilot, isEnabled: false)
-            ]
+            self.correctionEngines = []
         }
         
         if let idString = defaults.string(forKey: Keys.selectedCorrectionEngineID),
@@ -107,13 +99,13 @@
     var correctionEngineConfiguration: CorrectionEngineConfiguration? {
         guard let id = selectedCorrectionEngineID,
               let instance = correctionEngines.first(where: { $0.id == id && $0.isEnabled }) else {
-            // Fallback to first enabled if no explicit selection
-            if let firstEnabled = correctionEngines.first(where: { $0.isEnabled }) {
-                return CorrectionEngineConfiguration(from: firstEnabled)
-            }
             return nil
         }
         return CorrectionEngineConfiguration(from: instance)
+    }
+
+    var canEnableCorrectionEngine: Bool {
+        correctionEngineConfiguration != nil
     }
 
     private func publishChange() {

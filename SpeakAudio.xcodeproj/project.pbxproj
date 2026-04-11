@@ -1,0 +1,617 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		00C2955C83B6DFA435A2AF83 /* NotchOverlayController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5C9D0FBADB3185E2D6EE1EF /* NotchOverlayController.swift */; };
+		0FE7048D6A892AEE125224CE /* SettingsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01057424DFE613E4E5DCED0 /* SettingsUITests.swift */; };
+		1888DDE7EFF1F218E8CB6613 /* ApplicationServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8FD5016DFBF0DECB8EBF95CB /* ApplicationServices.framework */; };
+		199C8F9D5394D9DC591F7071 /* NotchGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E3A080CAB20C29FF5ACD2B9 /* NotchGeometry.swift */; };
+		21FBE2857E5B5504048E3C95 /* AppLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2271842454DAEE501D88A12 /* AppLanguage.swift */; };
+		22B435797A06850C250C17A7 /* OnboardingWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DCAEC86B264BBA1FF44173D /* OnboardingWindowController.swift */; };
+		27A765A70F68C4D8ECD27CA3 /* NotchWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4B002F708E21E534A8DA2B2 /* NotchWindow.swift */; };
+		33E88C509F1608416B569D9E /* StatusBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 142F69A99289A064D6105D30 /* StatusBarController.swift */; };
+		3D6FAB12F57E1736D7E218BC /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 346C7231E4AABCCD1BFB3007 /* AppSettings.swift */; };
+		3E1337DC1E8DE28B7263D6E9 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FD43DA61EB620E265E3D79C /* AppDelegate.swift */; };
+		4648B632E914746A9945396B /* Speech.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 17C63C8EB2F9B68D86FF8A2E /* Speech.framework */; };
+		5F7ECC8B4E5497106096FDF9 /* HotkeyMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 771E1B1818CCFAEB58005875 /* HotkeyMonitor.swift */; };
+		64AED8C320096E94F0DF0B10 /* PermissionDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2C318B48014E477F53F96B2 /* PermissionDiagnostics.swift */; };
+		71269E2B2502FC306B5872F5 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D97F2448FDC8C017E232EA93 /* SettingsView.swift */; };
+		77555FBB90910B6584B3CC3B /* LLMModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 798FD9699855F7B810A67C7A /* LLMModels.swift */; };
+		84D97B0D918DB3929DFFDE6D /* SettingsWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0539A0A92A873F877A758D /* SettingsWindowController.swift */; };
+		85757397F4B9D16490E3B946 /* LLMRequestComposer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F68EDC68B348AB8FFF847975 /* LLMRequestComposer.swift */; };
+		8696673A19041166E59B455B /* HotkeyRecorderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1752BA2ECDDA4388C576508A /* HotkeyRecorderView.swift */; };
+		95494B381FD70BE8630E76C7 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA61881C35E5F0B29ED84D3D /* OnboardingView.swift */; };
+		9AACA74D83DC9E532BD94FBA /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5172943927F79580932E1B52 /* AVFoundation.framework */; };
+		9C61C970504078CC14D56D31 /* NSScreen+Notch.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0182931D71C6B62AE04632 /* NSScreen+Notch.swift */; };
+		BDE1580244C4AC392B492485 /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 04416AE010DE03A6923A75D5 /* AppKit.framework */; };
+		C8B551B0A47E9352AADE2DD7 /* OverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAB68C8F140BED3D4B77E615 /* OverlayView.swift */; };
+		C9592BB1CAD9B04F1DDB56D7 /* LLMDiscoveryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5516DDA9C8E702D49334293 /* LLMDiscoveryService.swift */; };
+		CDB1933E6A6DD511F5030899 /* Hotkey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48256C3C5BE45C4DFEDEC7A6 /* Hotkey.swift */; };
+		D4097871625767E0A01E7DDB /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C9E828FEAB6C02A37FD4311 /* AppModel.swift */; };
+		D9438D9186FE537878F99C2D /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9E456072555E986C30B18F5A /* SwiftUI.framework */; };
+		DF19811E575EE4D07B469F6B /* NotchWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30563A011A94202DA0FCD46B /* NotchWindowController.swift */; };
+		E36DEACC7560A1227D4DFA49 /* LLMRefinementService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D8AEC5ACAD5ADD16A943808 /* LLMRefinementService.swift */; };
+		EE5A040EE1A0ACE806AFAF22 /* Carbon.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0E659772A9D7BF6F0D941890 /* Carbon.framework */; };
+		EF003647C73B1BA1D11D110D /* SpeechRecognitionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 008E2C1F5EB862CC217E561C /* SpeechRecognitionService.swift */; };
+		F5CB04CF8CC719513F1C7120 /* TextInjector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53DD671ECBCC6BA1B29C13AA /* TextInjector.swift */; };
+		F862046D21296A26327A8836 /* SpeakAudioApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A5F68D8BA8F4D7E723A1022 /* SpeakAudioApp.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		1246F93916D6B9CDEEE2A238 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4F2F2E36A0BC352D3F1EFE60 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 58FE8412ADCCB1B4FF8AD181;
+			remoteInfo = SpeakAudio;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		008E2C1F5EB862CC217E561C /* SpeechRecognitionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechRecognitionService.swift; sourceTree = "<group>"; };
+		04416AE010DE03A6923A75D5 /* AppKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppKit.framework; path = System/Library/Frameworks/AppKit.framework; sourceTree = SDKROOT; };
+		0E659772A9D7BF6F0D941890 /* Carbon.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Carbon.framework; path = System/Library/Frameworks/Carbon.framework; sourceTree = SDKROOT; };
+		0FD43DA61EB620E265E3D79C /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		142F69A99289A064D6105D30 /* StatusBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBarController.swift; sourceTree = "<group>"; };
+		1752BA2ECDDA4388C576508A /* HotkeyRecorderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyRecorderView.swift; sourceTree = "<group>"; };
+		17C63C8EB2F9B68D86FF8A2E /* Speech.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Speech.framework; path = System/Library/Frameworks/Speech.framework; sourceTree = SDKROOT; };
+		2C9E828FEAB6C02A37FD4311 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		30563A011A94202DA0FCD46B /* NotchWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchWindowController.swift; sourceTree = "<group>"; };
+		346C7231E4AABCCD1BFB3007 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
+		3DCAEC86B264BBA1FF44173D /* OnboardingWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingWindowController.swift; sourceTree = "<group>"; };
+		48256C3C5BE45C4DFEDEC7A6 /* Hotkey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hotkey.swift; sourceTree = "<group>"; };
+		5172943927F79580932E1B52 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
+		5205787D20B00E3DE379BDBC /* SpeakAudioUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SpeakAudioUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		53DD671ECBCC6BA1B29C13AA /* TextInjector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextInjector.swift; sourceTree = "<group>"; };
+		771E1B1818CCFAEB58005875 /* HotkeyMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyMonitor.swift; sourceTree = "<group>"; };
+		798FD9699855F7B810A67C7A /* LLMModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LLMModels.swift; sourceTree = "<group>"; };
+		7D8AEC5ACAD5ADD16A943808 /* LLMRefinementService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LLMRefinementService.swift; sourceTree = "<group>"; };
+		8A5F68D8BA8F4D7E723A1022 /* SpeakAudioApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeakAudioApp.swift; sourceTree = "<group>"; };
+		8FD5016DFBF0DECB8EBF95CB /* ApplicationServices.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ApplicationServices.framework; path = System/Library/Frameworks/ApplicationServices.framework; sourceTree = SDKROOT; };
+		9E3A080CAB20C29FF5ACD2B9 /* NotchGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchGeometry.swift; sourceTree = "<group>"; };
+		9E456072555E986C30B18F5A /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+		A01057424DFE613E4E5DCED0 /* SettingsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsUITests.swift; sourceTree = "<group>"; };
+		A5516DDA9C8E702D49334293 /* LLMDiscoveryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LLMDiscoveryService.swift; sourceTree = "<group>"; };
+		AA0539A0A92A873F877A758D /* SettingsWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindowController.swift; sourceTree = "<group>"; };
+		AB0182931D71C6B62AE04632 /* NSScreen+Notch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NSScreen+Notch.swift"; sourceTree = "<group>"; };
+		D580346B6249742392F92052 /* SpeakAudio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SpeakAudio.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D97F2448FDC8C017E232EA93 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		DAB68C8F140BED3D4B77E615 /* OverlayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayView.swift; sourceTree = "<group>"; };
+		E2C318B48014E477F53F96B2 /* PermissionDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionDiagnostics.swift; sourceTree = "<group>"; };
+		E4B002F708E21E534A8DA2B2 /* NotchWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchWindow.swift; sourceTree = "<group>"; };
+		EA61881C35E5F0B29ED84D3D /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		F2271842454DAEE501D88A12 /* AppLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLanguage.swift; sourceTree = "<group>"; };
+		F5C9D0FBADB3185E2D6EE1EF /* NotchOverlayController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchOverlayController.swift; sourceTree = "<group>"; };
+		F68EDC68B348AB8FFF847975 /* LLMRequestComposer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LLMRequestComposer.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		2D93F63EC05751422A1B82D1 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BDE1580244C4AC392B492485 /* AppKit.framework in Frameworks */,
+				1888DDE7EFF1F218E8CB6613 /* ApplicationServices.framework in Frameworks */,
+				9AACA74D83DC9E532BD94FBA /* AVFoundation.framework in Frameworks */,
+				EE5A040EE1A0ACE806AFAF22 /* Carbon.framework in Frameworks */,
+				4648B632E914746A9945396B /* Speech.framework in Frameworks */,
+				D9438D9186FE537878F99C2D /* SwiftUI.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0708E97C3E63E24A035321C1 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				1752BA2ECDDA4388C576508A /* HotkeyRecorderView.swift */,
+				EA61881C35E5F0B29ED84D3D /* OnboardingView.swift */,
+				3DCAEC86B264BBA1FF44173D /* OnboardingWindowController.swift */,
+				D97F2448FDC8C017E232EA93 /* SettingsView.swift */,
+				AA0539A0A92A873F877A758D /* SettingsWindowController.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		148C8475E1CC7AB23FBEA9F0 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D580346B6249742392F92052 /* SpeakAudio.app */,
+				5205787D20B00E3DE379BDBC /* SpeakAudioUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		16288B77DDEA052B08A59120 /* Support */ = {
+			isa = PBXGroup;
+			children = (
+				F2271842454DAEE501D88A12 /* AppLanguage.swift */,
+				346C7231E4AABCCD1BFB3007 /* AppSettings.swift */,
+				48256C3C5BE45C4DFEDEC7A6 /* Hotkey.swift */,
+				9E3A080CAB20C29FF5ACD2B9 /* NotchGeometry.swift */,
+				AB0182931D71C6B62AE04632 /* NSScreen+Notch.swift */,
+				E2C318B48014E477F53F96B2 /* PermissionDiagnostics.swift */,
+			);
+			path = Support;
+			sourceTree = "<group>";
+		};
+		4ECD5B0EFE9B51C32D54A6E6 = {
+			isa = PBXGroup;
+			children = (
+				BF897A275E2313F9310710A5 /* Sources */,
+				E577D40BCB467BD60C12DBAB /* Tests */,
+				751BCA9662F28296A9774FEB /* Frameworks */,
+				148C8475E1CC7AB23FBEA9F0 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		505DB238088493849810BBA2 /* LLM */ = {
+			isa = PBXGroup;
+			children = (
+				A5516DDA9C8E702D49334293 /* LLMDiscoveryService.swift */,
+				798FD9699855F7B810A67C7A /* LLMModels.swift */,
+				7D8AEC5ACAD5ADD16A943808 /* LLMRefinementService.swift */,
+				F68EDC68B348AB8FFF847975 /* LLMRequestComposer.swift */,
+			);
+			path = LLM;
+			sourceTree = "<group>";
+		};
+		5EDFECE4B8E1E3ADAA3F3982 /* SpeakAudioUITests */ = {
+			isa = PBXGroup;
+			children = (
+				A01057424DFE613E4E5DCED0 /* SettingsUITests.swift */,
+			);
+			path = SpeakAudioUITests;
+			sourceTree = "<group>";
+		};
+		751BCA9662F28296A9774FEB /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				04416AE010DE03A6923A75D5 /* AppKit.framework */,
+				8FD5016DFBF0DECB8EBF95CB /* ApplicationServices.framework */,
+				5172943927F79580932E1B52 /* AVFoundation.framework */,
+				0E659772A9D7BF6F0D941890 /* Carbon.framework */,
+				17C63C8EB2F9B68D86FF8A2E /* Speech.framework */,
+				9E456072555E986C30B18F5A /* SwiftUI.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		9943821D3FB8DF8C6AB5D67B /* App */ = {
+			isa = PBXGroup;
+			children = (
+				0FD43DA61EB620E265E3D79C /* AppDelegate.swift */,
+				2C9E828FEAB6C02A37FD4311 /* AppModel.swift */,
+				8A5F68D8BA8F4D7E723A1022 /* SpeakAudioApp.swift */,
+				142F69A99289A064D6105D30 /* StatusBarController.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		AE2C7395816D411F6DE9CD87 /* Audio */ = {
+			isa = PBXGroup;
+			children = (
+				008E2C1F5EB862CC217E561C /* SpeechRecognitionService.swift */,
+			);
+			path = Audio;
+			sourceTree = "<group>";
+		};
+		BF897A275E2313F9310710A5 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				D098438D7BD0E15AF9B97049 /* SpeakAudio */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		D098438D7BD0E15AF9B97049 /* SpeakAudio */ = {
+			isa = PBXGroup;
+			children = (
+				9943821D3FB8DF8C6AB5D67B /* App */,
+				AE2C7395816D411F6DE9CD87 /* Audio */,
+				F2B9A72C306231723FABDD3E /* Input */,
+				505DB238088493849810BBA2 /* LLM */,
+				E860DC62973D7E899979303E /* Overlay */,
+				0708E97C3E63E24A035321C1 /* Settings */,
+				16288B77DDEA052B08A59120 /* Support */,
+			);
+			path = SpeakAudio;
+			sourceTree = "<group>";
+		};
+		E577D40BCB467BD60C12DBAB /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				5EDFECE4B8E1E3ADAA3F3982 /* SpeakAudioUITests */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		E860DC62973D7E899979303E /* Overlay */ = {
+			isa = PBXGroup;
+			children = (
+				F5C9D0FBADB3185E2D6EE1EF /* NotchOverlayController.swift */,
+				E4B002F708E21E534A8DA2B2 /* NotchWindow.swift */,
+				30563A011A94202DA0FCD46B /* NotchWindowController.swift */,
+				DAB68C8F140BED3D4B77E615 /* OverlayView.swift */,
+			);
+			path = Overlay;
+			sourceTree = "<group>";
+		};
+		F2B9A72C306231723FABDD3E /* Input */ = {
+			isa = PBXGroup;
+			children = (
+				771E1B1818CCFAEB58005875 /* HotkeyMonitor.swift */,
+				53DD671ECBCC6BA1B29C13AA /* TextInjector.swift */,
+			);
+			path = Input;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		1E63F407732110BEE9E87FE6 /* SpeakAudioUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 997213C74FF57126739CEC2B /* Build configuration list for PBXNativeTarget "SpeakAudioUITests" */;
+			buildPhases = (
+				FB345E73EE38E443397803D3 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				77A6BFE376B17D6CEF8A5FE8 /* PBXTargetDependency */,
+			);
+			name = SpeakAudioUITests;
+			packageProductDependencies = (
+			);
+			productName = SpeakAudioUITests;
+			productReference = 5205787D20B00E3DE379BDBC /* SpeakAudioUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		58FE8412ADCCB1B4FF8AD181 /* SpeakAudio */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 501AC877F0807B0669796ED5 /* Build configuration list for PBXNativeTarget "SpeakAudio" */;
+			buildPhases = (
+				DE43E2FAD84F5A2140C79BD9 /* Sources */,
+				2D93F63EC05751422A1B82D1 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SpeakAudio;
+			packageProductDependencies = (
+			);
+			productName = SpeakAudio;
+			productReference = D580346B6249742392F92052 /* SpeakAudio.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		4F2F2E36A0BC352D3F1EFE60 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					1E63F407732110BEE9E87FE6 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+						TestTargetID = 58FE8412ADCCB1B4FF8AD181;
+					};
+					58FE8412ADCCB1B4FF8AD181 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 33F843696859D50958FD4BC1 /* Build configuration list for PBXProject "SpeakAudio" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 4ECD5B0EFE9B51C32D54A6E6;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 148C8475E1CC7AB23FBEA9F0 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				58FE8412ADCCB1B4FF8AD181 /* SpeakAudio */,
+				1E63F407732110BEE9E87FE6 /* SpeakAudioUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		DE43E2FAD84F5A2140C79BD9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3E1337DC1E8DE28B7263D6E9 /* AppDelegate.swift in Sources */,
+				21FBE2857E5B5504048E3C95 /* AppLanguage.swift in Sources */,
+				D4097871625767E0A01E7DDB /* AppModel.swift in Sources */,
+				3D6FAB12F57E1736D7E218BC /* AppSettings.swift in Sources */,
+				CDB1933E6A6DD511F5030899 /* Hotkey.swift in Sources */,
+				5F7ECC8B4E5497106096FDF9 /* HotkeyMonitor.swift in Sources */,
+				8696673A19041166E59B455B /* HotkeyRecorderView.swift in Sources */,
+				C9592BB1CAD9B04F1DDB56D7 /* LLMDiscoveryService.swift in Sources */,
+				77555FBB90910B6584B3CC3B /* LLMModels.swift in Sources */,
+				E36DEACC7560A1227D4DFA49 /* LLMRefinementService.swift in Sources */,
+				85757397F4B9D16490E3B946 /* LLMRequestComposer.swift in Sources */,
+				9C61C970504078CC14D56D31 /* NSScreen+Notch.swift in Sources */,
+				199C8F9D5394D9DC591F7071 /* NotchGeometry.swift in Sources */,
+				00C2955C83B6DFA435A2AF83 /* NotchOverlayController.swift in Sources */,
+				27A765A70F68C4D8ECD27CA3 /* NotchWindow.swift in Sources */,
+				DF19811E575EE4D07B469F6B /* NotchWindowController.swift in Sources */,
+				95494B381FD70BE8630E76C7 /* OnboardingView.swift in Sources */,
+				22B435797A06850C250C17A7 /* OnboardingWindowController.swift in Sources */,
+				C8B551B0A47E9352AADE2DD7 /* OverlayView.swift in Sources */,
+				64AED8C320096E94F0DF0B10 /* PermissionDiagnostics.swift in Sources */,
+				71269E2B2502FC306B5872F5 /* SettingsView.swift in Sources */,
+				84D97B0D918DB3929DFFDE6D /* SettingsWindowController.swift in Sources */,
+				F862046D21296A26327A8836 /* SpeakAudioApp.swift in Sources */,
+				EF003647C73B1BA1D11D110D /* SpeechRecognitionService.swift in Sources */,
+				33E88C509F1608416B569D9E /* StatusBarController.swift in Sources */,
+				F5CB04CF8CC719513F1C7120 /* TextInjector.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FB345E73EE38E443397803D3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0FE7048D6A892AEE125224CE /* SettingsUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		77A6BFE376B17D6CEF8A5FE8 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 58FE8412ADCCB1B4FF8AD181 /* SpeakAudio */;
+			targetProxy = 1246F93916D6B9CDEEE2A238 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		332D5AC47A288B3C4199D2DB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = AppResources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.chinnsenn.SpeakAudio;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		6C8B90EB894AD7CE514C9DEB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.chinnsenn.SpeakAudioUITests;
+				SDKROOT = macosx;
+				TEST_TARGET_NAME = SpeakAudio;
+			};
+			name = Debug;
+		};
+		848FCAE904E50248C18A7CBE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.chinnsenn.SpeakAudioUITests;
+				SDKROOT = macosx;
+				TEST_TARGET_NAME = SpeakAudio;
+			};
+			name = Release;
+		};
+		AF35A5D9ED9B0AB20E29EA36 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				INFOPLIST_KEY_LSMinimumSystemVersion = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.10;
+			};
+			name = Release;
+		};
+		C20B4DD7F4210408645D6329 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = AppResources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.chinnsenn.SpeakAudio;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		C3FC24BFA3F8023A884EB090 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				INFOPLIST_KEY_LSMinimumSystemVersion = 14.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.10;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		33F843696859D50958FD4BC1 /* Build configuration list for PBXProject "SpeakAudio" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C3FC24BFA3F8023A884EB090 /* Debug */,
+				AF35A5D9ED9B0AB20E29EA36 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		501AC877F0807B0669796ED5 /* Build configuration list for PBXNativeTarget "SpeakAudio" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				332D5AC47A288B3C4199D2DB /* Debug */,
+				C20B4DD7F4210408645D6329 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		997213C74FF57126739CEC2B /* Build configuration list for PBXNativeTarget "SpeakAudioUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6C8B90EB894AD7CE514C9DEB /* Debug */,
+				848FCAE904E50248C18A7CBE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 4F2F2E36A0BC352D3F1EFE60 /* Project object */;
+}

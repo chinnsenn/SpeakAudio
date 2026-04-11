@@ -100,14 +100,28 @@ public struct CorrectionEngineConfiguration: Sendable {
     public let type: CorrectionEngineType
     
     public init?(from instance: CorrectionEngineInstance) {
-        guard let url = URL(string: instance.baseURL), 
-              let modelID = instance.selectedModelID, 
-              !modelID.isEmpty else {
+        let trimmedAPIKey = instance.apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: instance.baseURL),
+              url.scheme != nil,
+              let modelID = instance.selectedModelID?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !modelID.isEmpty,
+              !instance.type.requiresAPIKey || !trimmedAPIKey.isEmpty else {
             return nil
         }
         self.baseURL = url
-        self.apiKey = instance.apiKey
+        self.apiKey = trimmedAPIKey
         self.model = modelID
         self.type = instance.type
+    }
+}
+
+public extension CorrectionEngineType {
+    var requiresAPIKey: Bool {
+        switch self {
+        case .localOllama, .localLMStudio:
+            return false
+        default:
+            return true
+        }
     }
 }

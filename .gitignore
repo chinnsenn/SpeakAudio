@@ -10,11 +10,14 @@
 # Xcode / Swift
 # ========================
 *.xcodeproj/
+!SpeakAudio.xcodeproj/
+!SpeakAudio.xcodeproj/**
 *.xcworkspace/
 xcuserdata/
 *.xccheckout
 *.xcscmblueprint
 DerivedData/
+.tmp-xcresult/
 
 # ========================
 # Swift Package Manager

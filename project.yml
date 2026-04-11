@@ -1,0 +1,58 @@
+name: SpeakAudio
+options:
+  createIntermediateGroups: true
+  deploymentTarget:
+    macOS: "14.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.10"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""
+    INFOPLIST_KEY_LSMinimumSystemVersion: "14.0"
+targets:
+  SpeakAudio:
+    type: application
+    platform: macOS
+    info:
+      path: AppResources/Info.plist
+    sources:
+      - path: Sources/SpeakAudio
+        excludes:
+          - "**/CLAUDE.md"
+    resources:
+      - path: AppResources/AppIcon.icns
+    dependencies:
+      - sdk: AppKit.framework
+      - sdk: ApplicationServices.framework
+      - sdk: AVFoundation.framework
+      - sdk: Carbon.framework
+      - sdk: Speech.framework
+      - sdk: SwiftUI.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.chinnsenn.SpeakAudio
+        GENERATE_INFOPLIST_FILE: NO
+        ENABLE_HARDENED_RUNTIME: NO
+  SpeakAudioUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: Tests/SpeakAudioUITests
+    dependencies:
+      - target: SpeakAudio
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.chinnsenn.SpeakAudioUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: SpeakAudio
+schemes:
+  SpeakAudio:
+    build:
+      targets:
+        SpeakAudio: all
+    test:
+      config: Debug
+      targets:
+        - name: SpeakAudioUITests

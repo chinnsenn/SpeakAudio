@@ -35,9 +35,18 @@ final class CorrectionEngineStateTests: XCTestCase {
     func testAppSettingsPersistsCorrectionEngineKeys() {
         let defaults = makeDefaults()
         let settings = AppSettings(defaults: defaults)
-        settings.correctionEngineEnabled.toggle()
-        settings.correctionEngines = settings.correctionEngines
-        settings.selectedCorrectionEngineID = settings.correctionEngines.first?.id
+        let provider = CorrectionEngineInstance(
+            name: "My Provider",
+            type: .openai,
+            baseURL: "https://api.example.com/v1",
+            apiKey: "sk-test",
+            selectedModelID: "gpt-4o-mini",
+            availableModels: []
+        )
+
+        settings.correctionEngineEnabled = true
+        settings.correctionEngines = [provider]
+        settings.selectedCorrectionEngineID = provider.id
 
         let storedKeys = Set(defaults.dictionaryRepresentation().keys)
         XCTAssertTrue(storedKeys.contains("correctionEngineEnabled"))
@@ -46,5 +55,77 @@ final class CorrectionEngineStateTests: XCTestCase {
         XCTAssertFalse(storedKeys.contains("llmEnabled"))
         XCTAssertFalse(storedKeys.contains("llmServices"))
         XCTAssertFalse(storedKeys.contains("selectedServiceID"))
+    }
+
+    func testFreshInstallStartsWithoutSeededCorrectionProviders() {
+        let settings = AppSettings(defaults: makeDefaults())
+
+        XCTAssertTrue(settings.correctionEngines.isEmpty)
+        XCTAssertNil(settings.selectedCorrectionEngineID)
+        XCTAssertNil(settings.correctionEngineConfiguration)
+    }
+
+    func testCorrectionEngineConfigurationRequiresExplicitSelectedProvider() {
+        let defaults = makeDefaults()
+        let provider = CorrectionEngineInstance(
+            name: "My Provider",
+            type: .openai,
+            baseURL: "https://api.example.com/v1",
+            apiKey: "sk-test",
+            selectedModelID: "gpt-4o-mini",
+            availableModels: []
+        )
+        defaults.set(try? JSONEncoder().encode([provider]), forKey: "correctionEngines")
+
+        let settings = AppSettings(defaults: defaults)
+
+        XCTAssertNil(settings.selectedCorrectionEngineID)
+        XCTAssertNil(settings.correctionEngineConfiguration)
+    }
+
+    func testCorrectionEngineConfigurationRequiresAPIKeyForHostedProviders() {
+        let defaults = makeDefaults()
+        let provider = CorrectionEngineInstance(
+            name: "Hosted Provider",
+            type: .openai,
+            baseURL: "https://api.example.com/v1",
+            apiKey: "   ",
+            selectedModelID: "gpt-4o-mini",
+            availableModels: []
+        )
+        defaults.set(try? JSONEncoder().encode([provider]), forKey: "correctionEngines")
+        defaults.set(provider.id.uuidString, forKey: "selectedCorrectionEngineID")
+
+        let settings = AppSettings(defaults: defaults)
+
+        XCTAssertNil(settings.correctionEngineConfiguration)
+    }
+
+    func testCorrectionEngineCannotEnableWithoutConfiguredProvider() {
+        let settings = AppSettings(defaults: makeDefaults())
+
+        settings.correctionEngineEnabled = true
+
+        XCTAssertFalse(settings.correctionEngineEnabled)
+        XCTAssertFalse(settings.canEnableCorrectionEngine)
+    }
+
+    func testCorrectionEngineCanEnableWithConfiguredProvider() {
+        let settings = AppSettings(defaults: makeDefaults())
+        let provider = CorrectionEngineInstance(
+            name: "Hosted Provider",
+            type: .openai,
+            baseURL: "https://api.example.com/v1",
+            apiKey: "sk-test",
+            selectedModelID: "gpt-4o-mini",
+            availableModels: []
+        )
+
+        settings.correctionEngines = [provider]
+        settings.selectedCorrectionEngineID = provider.id
+        settings.correctionEngineEnabled = true
+
+        XCTAssertTrue(settings.canEnableCorrectionEngine)
+        XCTAssertTrue(settings.correctionEngineEnabled)
     }
 }
