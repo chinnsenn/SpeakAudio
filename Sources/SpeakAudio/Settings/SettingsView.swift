@@ -107,8 +107,6 @@ struct SettingsView: View {
     let onSave: @MainActor () -> Void
 
     @State private var selectedTab: SettingsTab? = .basics
-    @State private var isTesting = false
-    @State private var testResult: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -168,8 +166,6 @@ struct SettingsView: View {
         case .correction:
             CorrectionSettingsPage(
                 settings: settings,
-                isTesting: $isTesting,
-                testResult: $testResult,
                 onTest: onTest,
                 onSave: onSave
             )
@@ -322,14 +318,11 @@ private struct BasicsSettingsPage: View {
 
 private struct CorrectionSettingsPage: View {
     @Bindable var settings: AppSettings
-    @Binding var isTesting: Bool
-    @Binding var testResult: String?
     let onTest: @MainActor () async -> String
     let onSave: @MainActor () -> Void
 
     @State private var showingAddProviderSheet = false
-    @State private var isFetchingCorrectionModels = false
-    @State private var modelSearchQuery = ""
+    @State private var showingProviderDetailSheet = false
 
     private enum Status {
         case notConfigured
@@ -368,14 +361,6 @@ private struct CorrectionSettingsPage: View {
         return settings.correctionEngines[index]
     }
 
-    private var filteredCorrectionModels: [CorrectionEngineModelInfo] {
-        guard let selectedProvider else { return [] }
-        if modelSearchQuery.isEmpty { return selectedProvider.availableModels }
-        return selectedProvider.availableModels.filter {
-            $0.id.localizedCaseInsensitiveContains(modelSearchQuery) ||
-            ($0.displayName?.localizedCaseInsensitiveContains(modelSearchQuery) ?? false)
-        }
-    }
 
     private var status: Status {
         if settings.correctionEngines.isEmpty {
@@ -471,22 +456,6 @@ private struct CorrectionSettingsPage: View {
                     }
                 }
 
-                if let index = selectedProviderIndex {
-                    providerSetupCard(for: index)
-                    modelSelectionCard(for: index)
-                    verificationCard
-                    failureHandlingCard
-                    dangerZoneCard
-                } else if !settings.correctionEngines.isEmpty {
-                    SettingsSectionCard(
-                        title: SettingsCopy.providerSetupSectionTitle,
-                        subtitle: SettingsCopy.providerSelectionPrompt
-                    ) {
-                        Text(SettingsCopy.providerSelectionPrompt)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                }
             }
             .padding(32)
             .frame(maxWidth: 900, alignment: .leading)
@@ -500,9 +469,21 @@ private struct CorrectionSettingsPage: View {
                 onSave: onSave,
                 onDidAdd: { newID in
                     settings.selectedCorrectionEngineID = newID
-                    clearTransientState()
                 }
             )
+        }
+        .sheet(isPresented: $showingProviderDetailSheet) {
+            if let index = selectedProviderIndex {
+                ProviderDetailSheet(
+                    settings: settings,
+                    providerIndex: index,
+                    onTest: onTest,
+                    onSave: onSave,
+                    onDidDelete: {
+                        deleteSelectedProvider()
+                    }
+                )
+            }
         }
     }
 
@@ -531,236 +512,17 @@ private struct CorrectionSettingsPage: View {
         }
     }
 
-    private var verificationCard: some View {
-        SettingsSectionCard(
-            title: SettingsCopy.verificationSectionTitle,
-            subtitle: SettingsCopy.verificationSectionSubtitle
-        ) {
-            VStack(alignment: .leading, spacing: 14) {
-                Button {
-                    Task {
-                        isTesting = true
-                        testResult = nil
-                        let result = await onTest()
-                        testResult = result
-                        isTesting = false
-                    }
-                } label: {
-                    HStack(spacing: 8) {
-                        if isTesting {
-                            ProgressView().controlSize(.small)
-                        } else {
-                            Image(systemName: "bolt.fill")
-                        }
-                        Text(isTesting ? SettingsCopy.testingConnectionButtonTitle : SettingsCopy.testConnectionButtonTitle)
-                    }
-                }
-                .buttonStyle(.bordered)
-                .disabled(isTesting || settings.correctionEngineConfiguration == nil)
-                .accessibilityIdentifier("settings.correction.testConnection")
-
-                if let testResult {
-                    Text(testResult)
-                        .font(.subheadline)
-                        .foregroundStyle(testResult.localizedCaseInsensitiveContains("成功") || testResult.localizedCaseInsensitiveContains("success") || testResult.localizedCaseInsensitiveContains("ok") ? .green : .red)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-    }
-
-    private var failureHandlingCard: some View {
-        SettingsSectionCard(
-            title: SettingsCopy.failureHandlingSectionTitle,
-            subtitle: "Runtime fallback is built in."
-        ) {
-            Text(SettingsCopy.failureHandlingMessage)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private var dangerZoneCard: some View {
-        SettingsSectionCard(
-            title: SettingsCopy.dangerZoneSectionTitle,
-            subtitle: "Removing a provider keeps raw dictation available but disables this setup until you configure another one."
-        ) {
-            Button(role: .destructive) {
-                deleteSelectedProvider()
-            } label: {
-                Text(SettingsCopy.removeProviderButtonTitle)
-            }
-            .buttonStyle(.bordered)
-            .disabled(selectedProviderIndex == nil)
-            .accessibilityIdentifier("settings.correction.provider.remove")
-        }
-    }
-
-    private func providerSetupCard(for index: Int) -> some View {
-        let providerBinding = $settings.correctionEngines[index]
-        let provider = settings.correctionEngines[index]
-
-        return SettingsSectionCard(
-            title: SettingsCopy.providerSetupSectionTitle,
-            subtitle: SettingsCopy.providerSetupSectionSubtitle
-        ) {
-            VStack(alignment: .leading, spacing: 16) {
-                LabeledValueRow(
-                    title: SettingsCopy.providerTemplateSectionTitle,
-                    value: provider.type.templateDisplayName
-                )
-
-                Toggle(SettingsCopy.providerEnabledLabel, isOn: providerBinding.isEnabled)
-                    .toggleStyle(.switch)
-                    .accessibilityIdentifier("settings.correction.provider.enabled")
-
-                SettingsField(
-                    title: SettingsCopy.providerNameLabel,
-                    text: providerBinding.name,
-                    prompt: "e.g. My DeepSeek",
-                    isSecure: false,
-                    onSave: onSave
-                )
-
-                if provider.type.requiresAPIKey {
-                    SettingsField(
-                        title: SettingsCopy.providerAPIKeyLabel,
-                        text: providerBinding.apiKey,
-                        prompt: "sk-...",
-                        isSecure: true,
-                        onSave: onSave
-                    )
-                } else {
-                    Text(SettingsCopy.providerLocalTemplateHint)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-
-                SettingsField(
-                    title: SettingsCopy.providerBaseURLLabel,
-                    text: providerBinding.baseURL,
-                    prompt: provider.type.defaultBaseURL,
-                    isSecure: false,
-                    onSave: onSave
-                )
-            }
-        }
-    }
-
-    private func modelSelectionCard(for index: Int) -> some View {
-        let provider = settings.correctionEngines[index]
-
-        return SettingsSectionCard(
-            title: SettingsCopy.modelSelectionSectionTitle,
-            subtitle: SettingsCopy.modelSelectionSectionSubtitle
-        ) {
-            VStack(alignment: .leading, spacing: 16) {
-                SettingsField(
-                    title: SettingsCopy.selectedModelIDLabel,
-                    text: selectedModelBinding(for: index),
-                    prompt: "e.g. deepseek-chat",
-                    isSecure: false,
-                    onSave: onSave
-                )
-
-                HStack {
-                    Button(SettingsCopy.modelFetchButtonTitle) {
-                        Task { await fetchCorrectionModels(for: index) }
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(isFetchingCorrectionModels || provider.baseURL.isEmpty)
-                    .accessibilityIdentifier("settings.correction.model.fetch")
-
-                    if isFetchingCorrectionModels {
-                        HStack(spacing: 8) {
-                            ProgressView().controlSize(.small)
-                            Text(SettingsCopy.modelFetchLoadingTitle)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-
-                if provider.availableModels.isEmpty {
-                    Text(SettingsCopy.modelEmptyState)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else {
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack(spacing: 8) {
-                            Image(systemName: "magnifyingglass")
-                                .foregroundStyle(.secondary)
-                            TextField(SettingsCopy.modelSearchPrompt, text: $modelSearchQuery)
-                                .textFieldStyle(.plain)
-                                .accessibilityIdentifier("settings.correction.model.search")
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 10)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(Color(NSColor.windowBackgroundColor))
-                        )
-
-                        VStack(spacing: 0) {
-                            ForEach(filteredCorrectionModels) { model in
-                                ModelOptionRow(
-                                    model: model,
-                                    isSelected: provider.selectedModelID == model.id,
-                                    onSelect: {
-                                        settings.correctionEngines[index].selectedModelID = model.id
-                                        onSave()
-                                    }
-                                )
-
-                                if model.id != filteredCorrectionModels.last?.id {
-                                    Divider().padding(.leading, 16)
-                                }
-                            }
-                        }
-                        .background(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(Color(NSColor.windowBackgroundColor))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .stroke(Color.primary.opacity(0.08), lineWidth: 1)
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    private func selectedModelBinding(for index: Int) -> Binding<String> {
-        Binding {
-            settings.correctionEngines[index].selectedModelID ?? ""
-        } set: { newValue in
-            let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            settings.correctionEngines[index].selectedModelID = trimmed.isEmpty ? nil : trimmed
-            onSave()
-        }
-    }
-
     private func selectProvider(id: UUID) {
         settings.selectedCorrectionEngineID = id
-        clearTransientState()
         onSave()
+        showingProviderDetailSheet = true
     }
 
     private func deleteSelectedProvider() {
         guard let selectedID = settings.selectedCorrectionEngineID else { return }
         settings.correctionEngines.removeAll(where: { $0.id == selectedID })
         settings.selectedCorrectionEngineID = nil
-        clearTransientState()
         onSave()
-    }
-
-    private func clearTransientState() {
-        isTesting = false
-        testResult = nil
-        modelSearchQuery = ""
     }
 
     private func providerStatusTitle(_ provider: CorrectionEngineInstance) -> String {
@@ -768,38 +530,6 @@ private struct CorrectionSettingsPage: View {
         return CorrectionEngineConfiguration(from: provider) == nil ? "Incomplete" : "Ready"
     }
 
-    private func fetchCorrectionModels(for index: Int) async {
-        isFetchingCorrectionModels = true
-        defer { isFetchingCorrectionModels = false }
-
-        let discovery = LLMDiscoveryService()
-        let provider = settings.correctionEngines[index]
-
-        do {
-            let fetched = try await discovery.fetchCorrectionModels(for: provider)
-            let existing = Dictionary(uniqueKeysWithValues: settings.correctionEngines[index].availableModels.map { ($0.id, $0) })
-            var merged: [CorrectionEngineModelInfo] = []
-
-            for fetchedModel in fetched {
-                if let cached = existing[fetchedModel.id] {
-                    merged.append(cached)
-                } else {
-                    merged.append(fetchedModel)
-                }
-            }
-
-            settings.correctionEngines[index].availableModels = merged.sorted { $0.id < $1.id }
-
-            if settings.correctionEngines[index].selectedModelID == nil,
-               let first = settings.correctionEngines[index].availableModels.first {
-                settings.correctionEngines[index].selectedModelID = first.id
-            }
-
-            onSave()
-        } catch {
-            testResult = "Model fetch failed: \(error.localizedDescription)"
-        }
-    }
 }
 
 private struct AddCorrectionProviderSheet: View {
@@ -888,6 +618,387 @@ private struct AddCorrectionProviderSheet: View {
     }
 }
 
+// ============================================================
+// MARK: - Provider Detail Sheet (二级窗口)
+// ============================================================
+
+private struct ProviderDetailSheet: View {
+    @Bindable var settings: AppSettings
+    let providerIndex: Int
+    let onTest: @MainActor () async -> String
+    let onSave: @MainActor () -> Void
+    let onDidDelete: @MainActor () -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var isTesting = false
+    @State private var testResult: String?
+    @State private var isFetchingModels = false
+    @State private var modelSearchQuery = ""
+
+    // ── 便捷访问: 当前 Provider 快照与双向绑定 ──
+
+    private var provider: CorrectionEngineInstance {
+        settings.correctionEngines[providerIndex]
+    }
+
+    private var providerBinding: Binding<CorrectionEngineInstance> {
+        $settings.correctionEngines[providerIndex]
+    }
+
+    private var filteredModels: [CorrectionEngineModelInfo] {
+        if modelSearchQuery.isEmpty { return provider.availableModels }
+        return provider.availableModels.filter {
+            $0.id.localizedCaseInsensitiveContains(modelSearchQuery) ||
+            ($0.displayName?.localizedCaseInsensitiveContains(modelSearchQuery) ?? false)
+        }
+    }
+
+    private var selectedModelBinding: Binding<String> {
+        Binding {
+            settings.correctionEngines[providerIndex].selectedModelID ?? ""
+        } set: { newValue in
+            let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            settings.correctionEngines[providerIndex].selectedModelID = trimmed.isEmpty ? nil : trimmed
+            onSave()
+        }
+    }
+
+    // ── Body ──
+
+    var body: some View {
+        VStack(spacing: 0) {
+            sheetHeader
+            Divider()
+            sheetContent
+            Divider()
+            sheetFooter
+        }
+        .frame(minWidth: 560, idealWidth: 560, maxWidth: 560, minHeight: 640)
+        .accessibilityIdentifier("settings.correction.providerDetail.sheet")
+    }
+
+    // ── 头部: Provider 名称 + 状态 ──
+
+    private var sheetHeader: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(provider.name)
+                    .font(.title3.weight(.semibold))
+                Text(provider.type.templateDisplayName)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            StatusBadge(title: headerStatusTitle, tint: headerStatusTint)
+        }
+        .padding(24)
+    }
+
+    // ── 内容: 滚动区域，所有配置分区 ──
+
+    private var sheetContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                providerSetupSection
+                modelSelectionSection
+                verificationSection
+                failureHandlingSection
+                dangerZoneSection
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    // ── 底部: 保存提示 + 关闭 ──
+
+    private var sheetFooter: some View {
+        HStack {
+            Text(SettingsCopy.footerAutosaveTitle)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Spacer()
+            Button(SettingsCopy.footerCloseTitle) { dismiss() }
+                .keyboardShortcut(.escape, modifiers: [])
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("settings.correction.providerDetail.close")
+        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, 14)
+    }
+
+    // ── Provider Setup Section ──
+
+    private var providerSetupSection: some View {
+        SettingsSectionCard(
+            title: SettingsCopy.providerSetupSectionTitle,
+            subtitle: SettingsCopy.providerSetupSectionSubtitle
+        ) {
+            VStack(alignment: .leading, spacing: 16) {
+                LabeledValueRow(
+                    title: SettingsCopy.providerTemplateSectionTitle,
+                    value: provider.type.templateDisplayName
+                )
+
+                Toggle(SettingsCopy.providerEnabledLabel, isOn: providerBinding.isEnabled)
+                    .toggleStyle(.switch)
+                    .accessibilityIdentifier("settings.correction.provider.enabled")
+
+                SettingsField(
+                    title: SettingsCopy.providerNameLabel,
+                    text: providerBinding.name,
+                    prompt: "e.g. My DeepSeek",
+                    isSecure: false,
+                    onSave: onSave
+                )
+
+                if provider.type.requiresAPIKey {
+                    SettingsField(
+                        title: SettingsCopy.providerAPIKeyLabel,
+                        text: providerBinding.apiKey,
+                        prompt: "sk-...",
+                        isSecure: true,
+                        onSave: onSave
+                    )
+                } else {
+                    Text(SettingsCopy.providerLocalTemplateHint)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+
+                SettingsField(
+                    title: SettingsCopy.providerBaseURLLabel,
+                    text: providerBinding.baseURL,
+                    prompt: provider.type.defaultBaseURL,
+                    isSecure: false,
+                    onSave: onSave
+                )
+            }
+        }
+    }
+
+    // ── Model Selection Section (限高滚动) ──
+
+    private var modelSelectionSection: some View {
+        SettingsSectionCard(
+            title: SettingsCopy.modelSelectionSectionTitle,
+            subtitle: SettingsCopy.modelSelectionSectionSubtitle
+        ) {
+            VStack(alignment: .leading, spacing: 16) {
+                SettingsField(
+                    title: SettingsCopy.selectedModelIDLabel,
+                    text: selectedModelBinding,
+                    prompt: "e.g. deepseek-chat",
+                    isSecure: false,
+                    onSave: onSave
+                )
+
+                HStack {
+                    Button(SettingsCopy.modelFetchButtonTitle) {
+                        Task { await fetchModels() }
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(isFetchingModels || provider.baseURL.isEmpty)
+                    .accessibilityIdentifier("settings.correction.model.fetch")
+
+                    if isFetchingModels {
+                        HStack(spacing: 8) {
+                            ProgressView().controlSize(.small)
+                            Text(SettingsCopy.modelFetchLoadingTitle)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+
+                if provider.availableModels.isEmpty {
+                    Text(SettingsCopy.modelEmptyState)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    VStack(alignment: .leading, spacing: 12) {
+                        // ── 搜索框 + 数量指示 ──
+                        HStack {
+                            HStack(spacing: 8) {
+                                Image(systemName: "magnifyingglass")
+                                    .foregroundStyle(.secondary)
+                                TextField(SettingsCopy.modelSearchPrompt, text: $modelSearchQuery)
+                                    .textFieldStyle(.plain)
+                                    .accessibilityIdentifier("settings.correction.model.search")
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 10)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(Color(NSColor.windowBackgroundColor))
+                            )
+
+                            Text("\(provider.availableModels.count) models")
+                                .font(.caption)
+                                .foregroundStyle(.tertiary)
+                        }
+
+                        // ── 限高模型列表: 最大 280pt，超出内滚 ──
+                        ScrollView {
+                            VStack(spacing: 0) {
+                                ForEach(filteredModels) { model in
+                                    ModelOptionRow(
+                                        model: model,
+                                        isSelected: provider.selectedModelID == model.id,
+                                        onSelect: {
+                                            settings.correctionEngines[providerIndex].selectedModelID = model.id
+                                            onSave()
+                                        }
+                                    )
+
+                                    if model.id != filteredModels.last?.id {
+                                        Divider().padding(.leading, 16)
+                                    }
+                                }
+                            }
+                        }
+                        .frame(maxHeight: 280)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(Color(NSColor.windowBackgroundColor))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(Color.primary.opacity(0.08), lineWidth: 1)
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                }
+            }
+        }
+    }
+
+    // ── Verification Section ──
+
+    private var verificationSection: some View {
+        SettingsSectionCard(
+            title: SettingsCopy.verificationSectionTitle,
+            subtitle: SettingsCopy.verificationSectionSubtitle
+        ) {
+            VStack(alignment: .leading, spacing: 14) {
+                Button {
+                    Task {
+                        isTesting = true
+                        testResult = nil
+                        let result = await onTest()
+                        testResult = result
+                        isTesting = false
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        if isTesting {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Image(systemName: "bolt.fill")
+                        }
+                        Text(isTesting ? SettingsCopy.testingConnectionButtonTitle : SettingsCopy.testConnectionButtonTitle)
+                    }
+                }
+                .buttonStyle(.bordered)
+                .disabled(isTesting || settings.correctionEngineConfiguration == nil)
+                .accessibilityIdentifier("settings.correction.testConnection")
+
+                if let testResult {
+                    Text(testResult)
+                        .font(.subheadline)
+                        .foregroundStyle(testResult.localizedCaseInsensitiveContains("成功") || testResult.localizedCaseInsensitiveContains("success") || testResult.localizedCaseInsensitiveContains("ok") ? .green : .red)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    // ── Failure Handling Section ──
+
+    private var failureHandlingSection: some View {
+        SettingsSectionCard(
+            title: SettingsCopy.failureHandlingSectionTitle,
+            subtitle: "Runtime fallback is built in."
+        ) {
+            Text(SettingsCopy.failureHandlingMessage)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    // ── Danger Zone Section ──
+
+    private var dangerZoneSection: some View {
+        SettingsSectionCard(
+            title: SettingsCopy.dangerZoneSectionTitle,
+            subtitle: "Removing a provider keeps raw dictation available but disables this setup until you configure another one."
+        ) {
+            Button(role: .destructive) {
+                onDidDelete()
+                dismiss()
+            } label: {
+                Text(SettingsCopy.removeProviderButtonTitle)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("settings.correction.provider.remove")
+        }
+    }
+
+    // ── 状态计算 ──
+
+    private var headerStatusTitle: String {
+        guard provider.isEnabled else { return "Disabled" }
+        return CorrectionEngineConfiguration(from: provider) == nil ? "Incomplete" : "Ready"
+    }
+
+    private var headerStatusTint: Color {
+        switch headerStatusTitle {
+        case "Ready": return .green
+        case "Disabled": return .secondary
+        default: return .orange
+        }
+    }
+
+    // ── 模型拉取 ──
+
+    private func fetchModels() async {
+        isFetchingModels = true
+        defer { isFetchingModels = false }
+
+        let discovery = LLMDiscoveryService()
+        let current = settings.correctionEngines[providerIndex]
+
+        do {
+            let fetched = try await discovery.fetchCorrectionModels(for: current)
+            let existing = Dictionary(
+                uniqueKeysWithValues: settings.correctionEngines[providerIndex].availableModels.map { ($0.id, $0) }
+            )
+            var merged: [CorrectionEngineModelInfo] = []
+
+            for fetchedModel in fetched {
+                if let cached = existing[fetchedModel.id] {
+                    merged.append(cached)
+                } else {
+                    merged.append(fetchedModel)
+                }
+            }
+
+            settings.correctionEngines[providerIndex].availableModels = merged.sorted { $0.id < $1.id }
+
+            if settings.correctionEngines[providerIndex].selectedModelID == nil,
+               let first = settings.correctionEngines[providerIndex].availableModels.first {
+                settings.correctionEngines[providerIndex].selectedModelID = first.id
+            }
+
+            onSave()
+        } catch {
+            testResult = "Model fetch failed: \(error.localizedDescription)"
+        }
+    }
+}
+
 private struct SettingsPageHeader: View {
     let title: String
     let subtitle: String
@@ -927,6 +1038,7 @@ private struct SettingsSectionCard<Content: View>: View {
 
             content
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(24)
         .background(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -1066,8 +1178,9 @@ private struct ConfiguredProviderRow: View {
 
                 Spacer()
 
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary.opacity(0.35))
+                Image(systemName: "chevron.right")
+                    .foregroundStyle(.secondary)
+                    .font(.system(size: 14, weight: .medium))
             }
             .padding(16)
             .background(

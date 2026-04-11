@@ -99,18 +99,20 @@ final class HotkeyMonitor: @unchecked Sendable {
         
         if keyMatched && modifiersMatched {
             // [ATOMIC STATE]: 根据事件类型判定按下/抬起状态
-            // 1. 如果是常规 KeyDown/KeyUp
-            // 2. 如果是 Fn (flagsChanged)，根据当前 flags 位判定
             let isDown = (type == .keyDown) || (type == .flagsChanged && currentModifiers.contains(hotkey.modifierFlags))
             updateState(isDown: isDown)
+            // [INTERCEPT]: 吞掉匹配的热键事件，阻止分发到焦点窗口
+            return nil
         } else if isPressed {
-            // [SAFETY RELAX]: 如果当前处于按住状态，但按键或修饰键之一失效，视为抬起
+            // [SAFETY RELAX]: 按住状态下修饰键或按键失效，触发抬起
             if !modifiersMatched || (type == .keyUp && keyMatched) {
                 updateState(isDown: false)
+                // [INTERCEPT]: 抬起事件同样拦截，保持对称
+                return nil
             }
         }
 
-        // [ZERO INTERCEPTION]: 始终透传，保证 EventTap 稳定
+        // [PASSTHROUGH]: 非热键事件透传，不影响正常输入
         return Unmanaged.passUnretained(event)
     }
 
